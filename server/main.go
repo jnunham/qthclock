@@ -29,6 +29,7 @@ func main() {
 	cfgPath := flag.String("config", "config.json", "path to config file")
 	demo := flag.Bool("demo", false, "generate fake spots instead of connecting to live feeds")
 	checkWL := flag.Bool("check-wavelog", false, "test the Wavelog connection once and exit")
+	checkDX := flag.Bool("check-dxhunter", false, "test the DX Hunter connection once and exit")
 	flag.Parse()
 
 	cfg, err := loadConfig(*cfgPath)
@@ -37,6 +38,9 @@ func main() {
 	}
 	if *checkWL {
 		os.Exit(checkWavelog(cfg))
+	}
+	if *checkDX {
+		os.Exit(checkDXHunter(cfg))
 	}
 	fileDemo := cfg.Demo.Enabled
 	if *demo {
@@ -148,6 +152,7 @@ func main() {
 			out["country"], out["cont"] = "United States", "NA"
 		}
 		out["wavelog"] = c.Wavelog.Enabled && c.Wavelog.URL != "" && c.Wavelog.APIKey != ""
+		out["dxhunter"] = c.DXHunter.Enabled || c.Demo.Enabled
 		writeJSON(w, out)
 	})
 	mux.HandleFunc("POST /api/setup", func(w http.ResponseWriter, r *http.Request) {

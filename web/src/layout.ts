@@ -1,7 +1,7 @@
 import type { Preset } from "./settings.js";
 
 /** Panel ids in layout order. */
-export type PanelId = "dedx" | "log" | "mySignal" | "openings" | "space";
+export type PanelId = "dedx" | "needed" | "log" | "mySignal" | "openings" | "space";
 
 export interface Grid { columns: string; rows: string; areas: string[][] }
 
@@ -10,7 +10,7 @@ export interface Grid { columns: string; rows: string; areas: string[][] }
 const MIN_RATIO = 110 / 360, MAX_RATIO = 180 / 360;
 
 /** Roughly how tall each panel needs to be to show its content (rem). */
-const NEED: Record<PanelId, number> = { dedx: 10, log: 11, mySignal: 15, openings: 14, space: 26 };
+const NEED: Record<PanelId, number> = { dedx: 10, needed: 14, log: 11, mySignal: 15, openings: 14, space: 26 };
 
 /**
  * Arrange the map and whichever panels are switched on as a CSS grid, so a

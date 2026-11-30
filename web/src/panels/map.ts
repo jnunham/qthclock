@@ -261,6 +261,23 @@ export class WorldMap implements Panel {
       c.fillStyle = d.color; c.fill(); c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8; c.stroke();
     }
     c.globalAlpha = 1;
+    // DXCC you still need (DX Hunter): a gold diamond with the call, so a
+    // glance at the map shows where the new ones are.
+    if (s.show.needed) {
+      const gold = css.getPropertyValue("--fair").trim() || "#ffd43b";
+      const seen = new Set<string>();
+      for (const n of ctx.dxhunter?.spots ?? []) {
+        if (n.lat == null || n.lon == null || seen.has(n.call)) continue;
+        seen.add(n.call);
+        const x = P.Xw(n.lon), y = P.Y(n.lat), r = 5.5 * f;
+        c.beginPath();
+        c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
+        c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
+        c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1 * f; c.stroke();
+        c.globalAlpha = 1;
+        label(n.call, x + r + 4 * f, y);
+      }
+    }
     // The DX station (last QSO or clicked): a small reticle with its call,
     // in the theme's accent colour.
     if (ctx.dx) {

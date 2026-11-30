@@ -22,6 +22,7 @@ export class TopBar {
         <div class="local muted"></div>
       </div>
       <div class="radio"></div>
+      <div class="needed-badge" hidden></div>
       <div class="solar"></div>
       <div class="status"></div>`;
         this.utc = el.querySelector(".utc");
@@ -29,7 +30,9 @@ export class TopBar {
         this.solar = el.querySelector(".solar");
         this.status = el.querySelector(".status");
         this.radio = el.querySelector(".radio");
+        this.needed = el.querySelector(".needed-badge");
     }
+    needed;
     update(ctx) {
         const s = this.settings();
         const d = new Date(ctx.now);
@@ -53,6 +56,18 @@ export class TopBar {
         else {
             this.radio.innerHTML = `<span class="muted">Not spotted in the last 10 min</span>`;
             this.radio.title = "The band and mode here come from PSK Reporter / RBN stations hearing you";
+        }
+        // DXCC you need, on the air now (DX Hunter): count + the newest one.
+        const need = ctx.dxhunter?.ok ? ctx.dxhunter.spots ?? [] : [];
+        this.needed.hidden = !s.show.needed || !need.length;
+        if (need.length) {
+            const n = need[0];
+            const total = ctx.dxhunter?.total ?? need.length;
+            this.needed.innerHTML = `<span class="onair-label">NEED</span>
+        <span class="ncall">${n.call}</span>
+        <span class="band" style="--c:${bandColor(n.b)}">${n.b}</span>
+        <span class="muted">${n.m}${total > 1 ? ` · +${total - 1} more` : ""}</span>`;
+            this.needed.title = `${n.entity} · ${n.f.toFixed(1)} kHz · ${ctx.dxhunter?.profile ?? "needed"} (DX Hunter)`;
         }
         this.solar.hidden = !s.show.solar;
         this.solar.innerHTML = renderSolar(ctx.solar);

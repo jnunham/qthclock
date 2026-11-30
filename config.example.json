@@ -21,6 +21,15 @@
     "stationId": "",
     "intervalSeconds": 60
   },
+  "dxhunter": {
+    "enabled": false,
+    "url": "https://192.0.2.10:8096",
+    "username": "admin",
+    "password": "",
+    "intervalSeconds": 15,
+    "skipTLSVerify": true,
+    "maxSpots": 12
+  },
   "rbn": {
     "enabled": true,
     "addrs": [

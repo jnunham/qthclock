@@ -32,6 +32,7 @@ export function initDrawer(
         ${checkbox("clock", "Clock")}${checkbox("space", "Space weather")}
         ${checkbox("dedx", "DE / DX")}${checkbox("mySignal", "My signal")}
         ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs")}
+        ${checkbox("needed", "DXCC needed (DX Hunter)")}
         ${checkbox("arcs", "Lines to stations hearing me")}
         ${checkbox("grayline", "Gray line")}${checkbox("solar", "Solar numbers in top bar")}
       </div>

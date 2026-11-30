@@ -19,6 +19,7 @@ export function connectStream(h) {
     es.addEventListener("qsos", parse(h.qsos));
     es.addEventListener("settings", parse(h.settings));
     es.addEventListener("wavelog", parse(h.wavelog));
+    es.addEventListener("dxhunter", parse(h.dxhunter));
     es.onopen = () => h.status(true);
     es.onerror = () => h.status(false);
     return es;

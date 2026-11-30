@@ -325,3 +325,25 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
   .srow .track, .srow.head span:nth-child(2) { display: none; }
   .srow.head span:nth-child(2) + span { grid-column: auto; }
 }
+
+/* DXCC needed (DX Hunter) */
+.needed h2 .src { float: right; text-transform: none; letter-spacing: 0; font-weight: 400; }
+.needed .dxbar { height: 0.45rem; background: var(--panel-2); border-radius: 0.3rem; overflow: hidden; }
+.needed .dxbar .fill { height: 100%; background: var(--good); }
+.needed .dxnums { display: flex; gap: 0.9rem; font-size: 0.82rem; margin: 0.3rem 0 0.4rem; font-variant-numeric: tabular-nums; }
+.needed table { width: 100%; border-collapse: collapse; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.needed td { padding: 0.14rem 0.3rem; white-space: nowrap; }
+.needed tr + tr td { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
+.needed .call { font-weight: 700; color: var(--fair); }
+.needed .mine { color: var(--good); font-size: 0.7em; vertical-align: middle; }
+.needed .ent { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+.needed .num { text-align: right; }
+.needed tr.new td { background: color-mix(in srgb, var(--fair) 12%, transparent); }
+.needed tr.pick { cursor: pointer; }
+.needed tr.pick:hover td { background: var(--panel-2); }
+.needed .small { font-size: 0.78rem; padding-top: 0.2rem; }
+.needed-badge { display: flex; align-items: center; gap: 0.45rem; padding: 0.2rem 0.6rem; border-radius: 0.4rem;
+  border: 1px solid color-mix(in srgb, var(--fair) 55%, transparent); background: color-mix(in srgb, var(--fair) 10%, transparent); }
+.needed-badge .ncall { font-weight: 700; color: var(--fair); letter-spacing: 0.03em; }
+#legend .dia-need { display: inline-block; width: 0.5rem; height: 0.5rem; background: var(--fair); transform: rotate(45deg); margin-right: 0.3rem; }
+.needed-badge .band { color: var(--c); font-weight: 700; }

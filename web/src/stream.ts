@@ -1,4 +1,4 @@
-import type { QSO, Solar, Spot } from "./types.js";
+import type { DXHunterState, QSO, Solar, Spot } from "./types.js";
 
 export interface StreamHandlers {
   snapshot(spots: Spot[]): void;
@@ -7,6 +7,7 @@ export interface StreamHandlers {
   qsos(q: QSO[]): void;
   settings(s: unknown): void;
   wavelog(w: { ok: boolean; error: string; at: number }): void;
+  dxhunter(d: DXHunterState): void;
   status(connected: boolean): void;
 }
 
@@ -30,6 +31,7 @@ export function connectStream(h: StreamHandlers): EventSource {
   es.addEventListener("qsos", parse<QSO[]>(h.qsos));
   es.addEventListener("settings", parse<unknown>(h.settings));
   es.addEventListener("wavelog", parse<{ ok: boolean; error: string; at: number }>(h.wavelog));
+  es.addEventListener("dxhunter", parse<DXHunterState>(h.dxhunter));
   es.onopen = () => h.status(true);
   es.onerror = () => h.status(false);
   return es;

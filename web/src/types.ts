@@ -51,6 +51,7 @@ export interface ServerConfig {
   country?: string; // my DXCC entity
   cont?: string;    // my continent
   wavelog: boolean;
+  dxhunter?: boolean;
   boot: number;
   ips?: string[];
 }
@@ -68,6 +69,35 @@ export interface QSO {
   src: string;
   lat?: number;
   lon?: number;
+}
+
+/** A DXCC you still need, on the air now (from DX Hunter). */
+export interface NeededSpot {
+  call: string;
+  entity: string;
+  dxcc?: number;
+  f: number;   // kHz
+  b: string;   // band
+  m: string;   // mode
+  de: string;  // receiving station
+  src: string; // RBN | Cluster | WSJT-X
+  snr?: number;
+  km?: number; // receiver's distance from you
+  t: number;   // unix ms of the report
+  lat?: number;
+  lon?: number;
+}
+
+export interface DXHunterState {
+  ok: boolean;
+  off?: boolean;
+  error?: string;
+  at?: number;
+  profile?: string;
+  sync?: string;
+  stats?: { confirmed: number; worked: number; unconfirmed: number; atno: number };
+  total?: number;
+  spots?: NeededSpot[];
 }
 
 /** The station the operator is looking at (clicked on the map or a list). */
@@ -98,6 +128,8 @@ export interface UpdateContext {
   select(sel: DXSelection | undefined): void;
   qsos: QSO[];
   wavelog?: { ok: boolean; error: string; at: number };
+  /** DXCC you still need that are on the air (DX Hunter). */
+  dxhunter?: DXHunterState;
   /** Where you're being spotted right now (from PSK Reporter / RBN). */
   onAir?: OnAir;
   /** The band/mode the display is following (onAir, when "follow" is on). */

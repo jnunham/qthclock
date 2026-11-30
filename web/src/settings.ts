@@ -23,6 +23,7 @@ export interface Settings {
     openings: boolean;
     space: boolean;
     log: boolean;
+    needed: boolean;
     arcs: boolean;
     grayline: boolean;
   };
@@ -51,7 +52,7 @@ export const PRESETS: Record<Preset, { label: string; side: "right" | "bottom" |
 export const DEFAULTS: Settings = {
   v: SETTINGS_VERSION,
   preset: "balanced",
-  show: { clock: true, solar: false, dedx: true, mySignal: true, openings: true, space: true, log: true, arcs: true, grayline: true },
+  show: { clock: true, solar: false, dedx: true, mySignal: true, openings: true, space: true, log: true, needed: true, arcs: true, grayline: true },
   scale: 1,
   theme: "dark",
   maxAgeMin: 15,

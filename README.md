@@ -109,6 +109,28 @@ To test the connection, run this on the Pi:
 
 It prints the newest QSOs, or exactly what went wrong (wrong URL, bad key, missing `stationId`, Wavelog too old for a v2 token, and so on). The same error also shows in the QSO panel on the display.
 
+### DX Hunter (DXCC you still need)
+
+If you run [DX Hunter](https://github.com/jnunham/dxhunter), QTHClock can show the DXCC entities you still need that are on the air right now, so a glance at the wall tells you when to get on:
+
+- a **DXCC needed** panel: your progress toward 100 confirmed, then the needed stations (call, entity, band, mode, how long ago). Stations your own WSJT-X decoded have a green dot; ones that appeared since the screen loaded are highlighted. Click one to make it the DX.
+- a **NEED** badge in the top bar with the newest needed station and how many more are on.
+- **gold diamonds** on the map where the needed stations are.
+
+DX Hunter decides what counts as "needed" (ATNO, unconfirmed, band or digital DXCC) and which receivers count, from its own filters. Edit the `dxhunter` section of `config.json` and restart:
+
+```json
+"dxhunter": {
+  "enabled": true,
+  "url": "https://192.0.2.10:8096",
+  "username": "admin",
+  "password": "the password you chose in DX Hunter's setup wizard",
+  "skipTLSVerify": true
+}
+```
+
+`skipTLSVerify` is on by default because DX Hunter makes its own self-signed certificate. Test the connection with `./qthclock -check-dxhunter`. The panel can be switched off under Settings › Panels.
+
 ## Being polite to the data sources
 
 QTHClock is one server shared by every screen you open; browsers never contact outside services. What the server uses:

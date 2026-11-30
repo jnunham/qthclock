@@ -14,6 +14,7 @@ import (
 	"sync"
 	"time"
 
+	"qthclock/internal/dxhunter"
 	"qthclock/internal/geo"
 	"qthclock/internal/logbook"
 	"qthclock/internal/sources"
@@ -116,12 +117,18 @@ func (s *station) start() {
 		log.Printf("demo mode: generating %d fake spots/s around %s", cfg.Demo.Rate, rel.Call)
 		go (&sources.Demo{Call: rel.Call, Grid: cfg.Grid, Pub: pub, Rate: cfg.Demo.Rate,
 			OnLogged: func(q logbook.QSO) { recent.Add(q) }}).Run(ctx)
+		if cfg.DXHunter.Enabled && cfg.DXHunter.URL != "" {
+			s.startDXHunter(ctx, cfg)
+		} else {
+			hub.SetState("dxhunter", dxhunter.Demo(s.newDXHunter(cfg).Locate))
+		}
 		return
 	}
 	if !cfg.configured() {
 		log.Printf("waiting for setup: open the web page to enter your callsign and grid square")
 		return
 	}
+	s.startDXHunter(ctx, cfg)
 	if cfg.PSKReporter.Enabled {
 		go (&sources.PSKReporter{Addr: cfg.PSKReporter.Addr, Topics: cfg.PSKReporter.Topics,
 			Call: cfg.Callsign, Pub: pub, Locator: loc}).Run(ctx)
@@ -272,6 +279,62 @@ func checkWavelog(cfg Config) int {
 	}
 	if !cfg.Wavelog.Enabled {
 		fmt.Println(`Note: "enabled" is false in the wavelog section, so the display won't use it yet.`)
+	}
+	return 0
+}
+
+func (s *station) newDXHunter(cfg Config) *dxhunter.Poller {
+	cty := s.loc.CTY
+	return &dxhunter.Poller{URL: cfg.DXHunter.URL, Username: cfg.DXHunter.Username, Password: cfg.DXHunter.Password,
+		SkipTLSVerify: cfg.DXHunter.SkipTLSVerify, Interval: time.Duration(cfg.DXHunter.IntervalSeconds) * time.Second,
+		Max: cfg.DXHunter.MaxSpots,
+		Locate: func(sp *dxhunter.Spot) {
+			if cty == nil {
+				return
+			}
+			if _, la, lo, ok := cty.Lookup(sp.Call); ok {
+				sp.Lat, sp.Lon = &la, &lo
+			}
+		}}
+}
+
+// startDXHunter polls DX Hunter for needed DXCC (SSE state "dxhunter").
+func (s *station) startDXHunter(ctx context.Context, cfg Config) {
+	switch {
+	case !cfg.DXHunter.Enabled:
+		s.hub.SetState("dxhunter", map[string]any{"ok": false, "off": true})
+	case cfg.DXHunter.URL == "" || cfg.DXHunter.Password == "":
+		log.Printf(`dxhunter: set "url" and "password" in the dxhunter section of config.json`)
+		s.hub.SetState("dxhunter", map[string]any{"ok": false,
+			"error": `DX Hunter is enabled but "url" or "password" is empty in config.json`})
+	default:
+		p := s.newDXHunter(cfg)
+		p.Publish = func(st dxhunter.State) { s.hub.SetState("dxhunter", st) }
+		go p.Run(ctx)
+	}
+}
+
+// checkDXHunter fetches DX Hunter once and prints the result (qthclock -check-dxhunter).
+func checkDXHunter(cfg Config) int {
+	if cfg.DXHunter.URL == "" || cfg.DXHunter.Password == "" {
+		fmt.Println(`Set "url", "username" and "password" in the "dxhunter" section of config.json first.`)
+		return 1
+	}
+	fmt.Printf("Checking DX Hunter at %s as %q...\n", cfg.DXHunter.URL, cfg.DXHunter.Username)
+	st, err := (&station{}).newDXHunter(cfg).Fetch(context.Background())
+	if err != nil {
+		fmt.Println("FAILED:", err)
+		return 1
+	}
+	fmt.Printf("OK: profile %q, Wavelog sync %q, %d opportunities\n", st.Profile, st.Sync, st.Total)
+	if st.Stats != nil {
+		fmt.Printf("  DXCC: %d confirmed, %d worked, %d not yet worked\n", st.Stats.Confirmed, st.Stats.Worked, st.Stats.ATNO)
+	}
+	for _, sp := range st.Spots {
+		fmt.Printf("  %-10s %-24s %-4s %-4s %9.1f kHz via %s\n", sp.Call, sp.Entity, sp.Band, sp.Mode, sp.KHz, sp.Src)
+	}
+	if !cfg.DXHunter.Enabled {
+		fmt.Println(`Note: "enabled" is false in the dxhunter section, so the display won't use it yet.`)
 	}
 	return 0
 }

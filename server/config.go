@@ -43,6 +43,19 @@ type Config struct {
 		SkipTLSVerify   bool   `json:"skipTLSVerify"` // for a self-signed certificate
 	} `json:"wavelog"`
 
+	// DXHunter shows the DXCC entities you still need that are on the air
+	// right now, from a DX Hunter server (github.com/jnunham/dxhunter). Use
+	// the login you created in DX Hunter's setup wizard.
+	DXHunter struct {
+		Enabled         bool   `json:"enabled"`
+		URL             string `json:"url"`
+		Username        string `json:"username"`
+		Password        string `json:"password"`
+		IntervalSeconds int    `json:"intervalSeconds"`
+		SkipTLSVerify   bool   `json:"skipTLSVerify"` // DX Hunter's certificate is self-signed
+		MaxSpots        int    `json:"maxSpots"`
+	} `json:"dxhunter"`
+
 	// NearKm: RBN/cluster spots only show if the spotter is this close to your QTH,
 	// so the DX list is stations you can likely hear and work from home.
 	NearKm float64 `json:"nearKm"`
@@ -79,6 +92,10 @@ func defaultConfig() Config {
 	c.Cluster.Addr = "dxc.nc7j.com:7373"
 	c.NearKm = 1500
 	c.Wavelog.IntervalSeconds = 60
+	c.DXHunter.Username = "admin"
+	c.DXHunter.IntervalSeconds = 15
+	c.DXHunter.SkipTLSVerify = true
+	c.DXHunter.MaxSpots = 12
 	c.Solar.Enabled = true
 	c.Solar.IntervalMinutes = 10
 	c.CTY.URL = "https://www.country-files.com/cty/cty.dat"

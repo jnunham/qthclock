@@ -1,4 +1,4 @@
-import type { DXSelection, OnAir, Panel, QSO, ServerConfig, Solar, Spot, UpdateContext } from "./types.js";
+import type { DXHunterState, DXSelection, OnAir, Panel, QSO, ServerConfig, Solar, Spot, UpdateContext } from "./types.js";
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides, type Settings } from "./settings.js";
 import { SpotStore } from "./store.js";
 import { connectStream } from "./stream.js";
@@ -10,6 +10,7 @@ import { BandSummary } from "./panels/bandsummary.js";
 import { Openings } from "./panels/openings.js";
 import { showSetup } from "./setup.js";
 import { QSOPanel } from "./panels/qsos.js";
+import { NeededPanel } from "./panels/needed.js";
 import { modeGroup } from "./bands.js";
 import { SpaceWeather } from "./panels/space.js";
 import { setUnits } from "./astro.js";
@@ -64,6 +65,7 @@ async function main() {
   let connected = false;
   let qsos: QSO[] = [];
   let wavelog: UpdateContext["wavelog"];
+  let dxhunter: DXHunterState | undefined;
   let manual: { sel: DXSelection; at: number } | undefined;
 
   const topbar = new TopBar(document.getElementById("topbar")!, cfg, get);
@@ -74,20 +76,25 @@ async function main() {
   const openings = new Openings(cfg);
   const space = new SpaceWeather();
   const qsoPanel = new QSOPanel(cfg);
+  const needed = new NeededPanel(cfg);
 
+  const legendNeed = document.querySelector<HTMLElement>("#legend .leg-need");
+  if (legendNeed) legendNeed.hidden = !cfg.dxhunter;
   const side = document.getElementById("side")!;
   const sideItems: [Panel, keyof Settings["show"]][] = [
-    [dedx, "dedx"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"],
+    [dedx, "dedx"], [needed, "needed"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"],
   ];
   for (const [p] of sideItems) side.append(p.el);
 
-  const ids: [Panel, PanelId][] = [[dedx, "dedx"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"]];
+  const ids: [Panel, PanelId][] = [[dedx, "dedx"], [needed, "needed"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"]];
   const applyLayout = () => {
     const root = document.documentElement;
     root.dataset.theme = settings.theme;
     setUnits(settings.units);
     root.style.setProperty("--scale", String(settings.scale));
-    const visible = ids.filter(([, id]) => settings.show[id === "log" ? "log" : id]).map(([, id]) => id);
+    const visible = ids
+      .filter(([, id]) => settings.show[id] && (id !== "needed" || cfg.dxhunter))
+      .map(([, id]) => id);
     const body = document.getElementById("body")!;
     const remPx = parseFloat(getComputedStyle(root).fontSize) || 16;
     const g = gridFor(settings.preset, visible, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
@@ -130,6 +137,10 @@ async function main() {
     },
     wavelog: (w) => {
       wavelog = w;
+      tick(true);
+    },
+    dxhunter: (d) => {
+      dxhunter = d;
       tick(true);
     },
     settings: (s) => {
@@ -180,7 +191,7 @@ async function main() {
 
     const ctx: UpdateContext = {
       now, spots, allCount: store.size, ratePerMin: store.ratePerMin,
-      solar, connected, dx, select, qsos, wavelog, onAir, active,
+      solar, connected, dx, select, qsos, wavelog, dxhunter, onAir, active,
     };
     for (const p of slow ? [topbar, ...panels] : [topbar]) {
       if (p.el.hidden) continue;

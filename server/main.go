@@ -89,24 +89,31 @@ func main() {
 	}()
 
 	recent := logbook.NewRecent(10, func(q []logbook.QSO) { hub.SetState("qsos", q) })
-	// Where a QSO partner is: their grid from the log; else the centre of
-	// their US state / Canadian province; else their country's cty.dat
-	// point, which for big countries can be far off, so it's marked as such.
+	// Where a QSO partner is: the grid they reported when they spotted me
+	// (their own software's locator) is the source of truth; else the grid
+	// in the log; else unknown, and they aren't put on the map at all. No
+	// guessing from the callsign's country.
 	recent.Locate = func(q *logbook.QSO) {
+		if g, _, ok := hub.SpotterGrid(q.Call); ok {
+			if la, lo, ok := geo.GridToLatLon(g); ok {
+				q.Lat, q.Lon, q.Loc, q.SpotGrid = spots.F(la), spots.F(lo), "spot", g
+				return
+			}
+		}
+		q.SpotGrid = ""
 		if la, lo, ok := geo.GridToLatLon(q.Grid); ok {
-			q.Lat, q.Lon, q.Loc, q.Place = spots.F(la), spots.F(lo), "grid", ""
+			q.Lat, q.Lon, q.Loc = spots.F(la), spots.F(lo), "grid"
 			return
 		}
-		ent, la, lo, ok := cty.Lookup(q.Call)
-		if !ok {
-			return
-		}
-		if name, sla, slo, sok := geo.StateCenter(ent.Name, q.State); sok {
-			q.Lat, q.Lon, q.Loc, q.Place = spots.F(sla), spots.F(slo), "state", name
-			return
-		}
-		q.Lat, q.Lon, q.Loc, q.Place = spots.F(la), spots.F(lo), "country", ent.Name
+		q.Lat, q.Lon, q.Loc = nil, nil, ""
 	}
+	go func() { // a QSO partner may spot me after the QSO is logged
+		t := time.NewTicker(30 * time.Second)
+		defer t.Stop()
+		for range t.C {
+			recent.Refresh()
+		}
+	}()
 
 	// Map outlines (Natural Earth 1:50m, public domain): built once into
 	// data/basemap.json. The map shows a plain grid until it's ready.

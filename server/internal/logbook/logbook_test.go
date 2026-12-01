@@ -112,34 +112,45 @@ func TestWavelogNoNewQSOsIsNotAnError(t *testing.T) {
 	}
 }
 
-// The W8EDE case: a QSO with no grid must not be shown as if its country's
-// single cty.dat point were the station's grid.
-func TestLocateAfterMerge(t *testing.T) {
+// The W8EDE case: the station's own grid from a spot of me wins over the
+// log; with neither, the QSO has no position (no country-centre guess).
+func TestLocateSpotGridIsTruth(t *testing.T) {
 	var got []QSO
 	r := NewRecent(10, func(q []QSO) { got = q })
-	r.Locate = func(q *QSO) { // stand-in for main's locator
-		switch {
-		case q.Grid != "":
-			q.Loc, q.Place = "grid", ""
-		case q.State == "OH":
-			q.Loc, q.Place = "state", "Ohio"
-		default:
-			q.Loc, q.Place = "country", "United States"
+	spotted := map[string]string{} // call -> grid they reported when spotting me
+	r.Locate = func(q *QSO) {      // same rules as main's locator
+		if g, ok := spotted[q.Call]; ok {
+			q.Loc, q.SpotGrid = "spot", g
+			return
 		}
+		q.SpotGrid = ""
+		if q.Grid != "" {
+			q.Loc = "grid"
+			return
+		}
+		q.Loc = ""
 	}
 	t0 := int64(1_796_160_000_000)
-	r.Add(QSO{Call: "w8ede", Time: t0, Band: "6M", Source: "wsjtx"})
-	if got[0].Loc != "country" || got[0].Place != "United States" {
-		t.Fatalf("no grid, no state: %+v", got[0])
+	r.Add(QSO{Call: "w8ede", Time: t0, Band: "6M", Source: "wavelog"})
+	if got[0].Loc != "" {
+		t.Fatalf("no grid, no spot: must have no position, got %+v", got[0])
 	}
-	// Wavelog's copy of the same QSO brings the state: now Ohio.
-	r.Add(QSO{Call: "W8EDE", Time: t0 + 60_000, Band: "6m", State: "OH", Source: "wavelog"})
-	if len(got) != 1 || got[0].Loc != "state" || got[0].Place != "Ohio" {
-		t.Fatalf("with state: %+v", got)
+	// He spots me afterwards: Refresh picks it up and republishes.
+	spotted["W8EDE"] = "EN81ab"
+	got = nil
+	r.Refresh()
+	if len(got) != 1 || got[0].Loc != "spot" || got[0].SpotGrid != "EN81ab" {
+		t.Fatalf("after his spot: %+v", got)
 	}
-	// A grid arriving later wins.
-	r.Add(QSO{Call: "W8EDE", Time: t0 + 90_000, Band: "6m", Grid: "EN81", Source: "wsjtx"})
-	if got[0].Loc != "grid" || got[0].Grid != "EN81" {
-		t.Fatalf("with grid: %+v", got[0])
+	// Even a log grid doesn't override what his own spot says.
+	r.Add(QSO{Call: "W8EDE", Time: t0 + 60_000, Band: "6m", Grid: "EM47", Source: "wavelog"})
+	if got[0].Loc != "spot" || got[0].SpotGrid != "EN81ab" || got[0].Grid != "EM47" {
+		t.Fatalf("log grid vs spot: %+v", got[0])
+	}
+	// Refresh with nothing new: no republish.
+	got = nil
+	r.Refresh()
+	if got != nil {
+		t.Fatal("republished without a change")
 	}
 }

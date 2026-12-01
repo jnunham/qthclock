@@ -246,7 +246,7 @@ export class WorldMap implements Panel {
     c.lineCap = "round";
     for (const l of g.lines) { c.strokeStyle = l.color; c.globalAlpha = l.op; path(l.coords); }
     // A fine dashed line to a station you clicked.
-    if (ctx.dx?.reason === "manual" && home) {
+    if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
       c.globalAlpha = 0.85; c.strokeStyle = accent; c.lineWidth = 1.4 * f;
       c.setLineDash([5 * f, 4 * f]);
       path(greatCircle(home.lat, home.lon, ctx.dx.lat, ctx.dx.lon, 64));
@@ -280,7 +280,7 @@ export class WorldMap implements Panel {
     }
     // The DX station (last QSO or clicked): a small reticle with its call,
     // in the theme's accent colour.
-    if (ctx.dx) {
+    if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null) { // unknown location: not on the map
       const x = P.Xw(ctx.dx.lon), y = P.Y(ctx.dx.lat);
       const r = 5 * f;
       c.strokeStyle = accent; c.lineWidth = 1.3 * f;
@@ -294,7 +294,7 @@ export class WorldMap implements Panel {
       if (ctx.dx.approx) {
         // Only a state / country centre: a dashed ring says "somewhere around here".
         c.setLineDash([3 * f, 3 * f]);
-        c.beginPath(); c.arc(x, y, r * (ctx.dx.approx === "state" ? 3 : 4.5), 0, Math.PI * 2); c.stroke();
+        c.beginPath(); c.arc(x, y, r * 4.5, 0, Math.PI * 2); c.stroke();
         c.setLineDash([]);
       }
       label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);

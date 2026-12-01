@@ -196,12 +196,14 @@ async function main() {
         if (manual && now - manual.at > MANUAL_HOLD_MS)
             manual = undefined;
         const q = qsos[0];
-        const last = q && q.lat != null && q.lon != null && now - q.t < LAST_QSO_MS
+        // The last QSO is the DX even when its location is unknown; it then
+        // just isn't put on the map.
+        const last = q && now - q.t < LAST_QSO_MS
             ? {
-                call: q.call, lat: q.lat, lon: q.lon, reason: "last",
-                grid: q.loc === "grid" || !q.loc ? q.grid : undefined,
-                approx: q.loc === "state" || q.loc === "country" ? q.loc : undefined,
-                place: q.place,
+                call: q.call, reason: "last",
+                ...(q.loc && q.lat != null && q.lon != null ? { lat: q.lat, lon: q.lon } : {}),
+                grid: q.loc === "spot" ? q.spotGrid : q.loc === "grid" ? q.grid : undefined,
+                gridFrom: q.loc === "spot" ? "spot" : q.loc === "grid" ? "log" : undefined,
             }
             : undefined;
         const dx = manual?.sel || last;

@@ -1,7 +1,8 @@
 import { PRESETS, THEMES } from "./settings.js";
+import { PLUGIN_INFO, fetchPlugins, isSetUp, setEnabled, showPluginSetup } from "./plugins.js";
 /**
  * The settings drawer. Kept to one short screen: layout, panels, text size,
- * theme and map. Anything more belongs in config.json.
+ * theme, map and plugins.
  * Returns a function that opens the drawer.
  */
 export function initDrawer(cfg, get, editStation, set) {
@@ -14,6 +15,9 @@ export function initDrawer(cfg, get, editStation, set) {
       <div class="drawer-head"><h2>Settings <span class="muted small">apply to every screen</span></h2><button class="close" aria-label="Close">✕</button></div>
       <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · change…</button>
 
+      <h3>Plugins</h3>
+      <div class="plugins"><span class="muted small">Loading…</span></div>
+
       <h3>Layout</h3>
       <div class="seg">${Object.entries(PRESETS).map(([k, p]) => `<button data-preset="${k}" class="${s.preset === k ? "on" : ""}">${p.label}</button>`).join("")}</div>
 
@@ -22,7 +26,7 @@ export function initDrawer(cfg, get, editStation, set) {
         ${checkbox("clock", "Clock")}${checkbox("space", "Space weather")}
         ${checkbox("dedx", "DE / DX")}${checkbox("mySignal", "My signal")}
         ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs")}
-        ${checkbox("needed", "DXCC needed (DX Hunter)")}
+        ${checkbox("needed", "DXCC needed (DX Hunter plugin)")}
         ${checkbox("arcs", "Lines to stations hearing me")}
         ${checkbox("grayline", "Gray line")}${checkbox("solar", "Solar numbers in top bar")}
       </div>
@@ -116,10 +120,60 @@ export function initDrawer(cfg, get, editStation, set) {
         const top = drawer.scrollTop;
         fn();
         drawer.scrollTop = top;
+        void renderPlugins();
     };
+    // Plugins: an on/off switch each; switching on something that isn't set up
+    // yet (or pressing "Set up…") opens its form.
+    let plugins = [];
+    const renderPlugins = async () => {
+        const box = drawer.querySelector(".plugins");
+        if (!box)
+            return;
+        try {
+            plugins = await fetchPlugins();
+        }
+        catch {
+            box.innerHTML = `<span class="error small">Couldn't load plugins from the server.</span>`;
+            return;
+        }
+        box.innerHTML = plugins.map((p) => `
+      <div class="plugin">
+        <label class="check"><input type="checkbox" data-plugin="${p.name}" ${p.enabled ? "checked" : ""}>
+          <b>${PLUGIN_INFO[p.name].title}</b></label>
+        <span class="muted small">${p.enabled ? (isSetUp(p) ? "on" : "not set up") : isSetUp(p) ? "off" : "not set up"}</span>
+        <button data-plugin-setup="${p.name}">Set up…</button>
+      </div>`).join("");
+    };
+    const setupPlugin = async (p) => {
+        drawer.hidden = true;
+        await showPluginSetup(p);
+        drawer.hidden = false;
+        void renderPlugins();
+    };
+    drawer.addEventListener("change", async (e) => {
+        const t = e.target;
+        const p = plugins.find((x) => x.name === t.dataset.plugin);
+        if (!p)
+            return;
+        e.stopPropagation();
+        if (t.checked && !isSetUp(p)) {
+            t.checked = false;
+            return setupPlugin(p);
+        }
+        t.disabled = true;
+        await setEnabled(p, t.checked);
+        void renderPlugins();
+    });
+    drawer.addEventListener("click", (e) => {
+        const name = e.target.dataset.pluginSetup;
+        const p = plugins.find((x) => x.name === name);
+        if (p)
+            void setupPlugin(p);
+    });
     const open = () => {
         drawer.hidden = false;
         render();
+        void renderPlugins();
     };
     gear.addEventListener("click", () => (drawer.hidden ? open() : (drawer.hidden = true)));
     // Kiosk-friendly: the gear fades out when the mouse is idle.

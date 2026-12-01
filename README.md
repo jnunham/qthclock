@@ -28,7 +28,7 @@ source ~/.profile              # once, so this terminal can find Go
 make run
 ```
 
-On first launch QTHClock asks for your **callsign** and **grid square**: in the terminal if you started it there, otherwise on the web page. It saves them to `config.json`. To change them later, use **Settings › Change callsign / grid**, or edit `config.json`.
+On first launch QTHClock asks for your **callsign** and **grid square**: in the terminal if you started it there, otherwise on the web page. It saves them to `config.json`. To change them later, use **Settings › Station**.
 
 Then open **http://localhost:8073** on the Pi, or **http://&lt;pi-address&gt;:8073** from any computer on your network. The terminal prints both addresses.
 
@@ -83,31 +83,18 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars --password-store=basi
 
 On older Pi OS (X11/LXDE), put the same command in `~/.config/lxsession/LXDE-pi/autostart` with an `@` in front of it instead.
 
-### Wavelog
+### Plugins: Wavelog and DX Hunter
 
-To show your latest QSOs from Wavelog, edit the `wavelog` section of `config.json` and restart:
+Optional connections are **plugins**, switched on and set up in the browser — no file editing. Press **s** (or click ⚙) › **Plugins**, tick one, and fill in the form that opens. **Test** checks the connection before you save; **Set up…** changes it later; unticking switches it off but keeps the settings. Changes apply immediately on every screen, without a restart.
 
-```json
-"wavelog": {
-  "enabled": true,
-  "url": "https://log.example.com",
-  "apiKey": "wl2_...",
-  "stationId": "1"
-}
-```
+Passwords and API keys are stored on the QTHClock server (in `config.json`) and are never sent back to a browser. QTHClock has no login of its own, so anyone on your network who can open it can change these settings — keep it on your home network.
 
-- **Wavelog 3.1 or newer:** create an API v2 token with `qso:read` scope (it starts with `wl2_`). `stationId` isn't needed.
+**Wavelog** shows your latest QSOs, and your last QSO partner as the DX.
+
+- **Wavelog 3.1 or newer:** create an API v2 token with `qso:read` scope (it starts with `wl2_`). The station location ID isn't needed.
 - **Older Wavelog:** use a read-only API key from the API keys page in Wavelog's menu, plus your station location ID (the small number badge on the Station Locations page).
 
-`url` is your Wavelog address, with or without `/index.php`. QTHClock checks for new QSOs every minute. If Wavelog uses a self-signed HTTPS certificate, add `"skipTLSVerify": true`.
-
-To test the connection, run this on the Pi:
-
-```sh
-./qthclock -check-wavelog
-```
-
-It prints the newest QSOs, or exactly what went wrong (wrong URL, bad key, missing `stationId`, Wavelog too old for a v2 token, and so on). The same error also shows in the QSO panel on the display.
+The address can be given with or without `/index.php`. If Wavelog uses a self-signed HTTPS certificate, tick *Accept a self-signed HTTPS certificate*. QTHClock checks for new QSOs every minute. From a terminal, `./qthclock -check-wavelog` prints the newest QSOs or exactly what went wrong.
 
 ### DX Hunter (DXCC you still need)
 
@@ -117,19 +104,7 @@ If you run [DX Hunter](https://github.com/jnunham/dxhunter), QTHClock can show t
 - a **NEED** badge in the top bar with the newest needed station and how many more are on.
 - **gold diamonds** on the map where the needed stations are.
 
-DX Hunter decides what counts as "needed" (ATNO, unconfirmed, band or digital DXCC) and which receivers count, from its own filters. Edit the `dxhunter` section of `config.json` and restart:
-
-```json
-"dxhunter": {
-  "enabled": true,
-  "url": "https://192.0.2.10:8096",
-  "username": "admin",
-  "password": "the password you chose in DX Hunter's setup wizard",
-  "skipTLSVerify": true
-}
-```
-
-`skipTLSVerify` is on by default because DX Hunter makes its own self-signed certificate. Test the connection with `./qthclock -check-dxhunter`. The panel can be switched off under Settings › Panels.
+DX Hunter decides what counts as "needed" (ATNO, unconfirmed, band or digital DXCC) and which receivers count, from its own filters. Turn it on in **Settings › Plugins › DX Hunter** with DX Hunter's address (e.g. `https://192.0.2.10:8096`) and the username and password you created in DX Hunter's setup wizard. Leave *Accept a self-signed HTTPS certificate* ticked: DX Hunter makes its own. `./qthclock -check-dxhunter` tests the connection from a terminal. The panel itself can be hidden under Settings › Panels.
 
 ## Being polite to the data sources
 

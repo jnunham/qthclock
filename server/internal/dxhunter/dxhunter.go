@@ -122,7 +122,7 @@ func (p *Poller) Fetch(ctx context.Context) (State, error) {
 	if err != nil {
 		var cert *tls.CertificateVerificationError
 		if errors.As(err, &cert) {
-			return st, errors.New(`DX Hunter's certificate is self-signed: set "skipTLSVerify": true in the dxhunter section`)
+			return st, errors.New(`DX Hunter's certificate is self-signed: tick "Accept a self-signed HTTPS certificate" (skipTLSVerify)`)
 		}
 		return st, fmt.Errorf("can't reach DX Hunter at %s: %w", p.URL, err)
 	}
@@ -130,7 +130,7 @@ func (p *Poller) Fetch(ctx context.Context) (State, error) {
 	switch res.StatusCode {
 	case http.StatusOK:
 	case http.StatusUnauthorized:
-		return st, errors.New("DX Hunter rejected the username or password in config.json")
+		return st, errors.New("DX Hunter rejected the username or password")
 	case http.StatusConflict:
 		return st, errors.New("DX Hunter isn't set up yet: open it in a browser and finish the setup wizard")
 	default:

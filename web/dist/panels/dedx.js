@@ -23,7 +23,7 @@ export class DeDx {
         };
         const deHtml = de
             ? `<div class="kv"><span>${cfg.grid}</span><span class="muted">${sunLine(de.lat, de.lon)}</span></div>`
-            : `<div class="muted">Set "grid" in config.json</div>`;
+            : `<div class="muted">Set your grid in Settings (⚙ › Station)</div>`;
         let dxHtml = `<div class="muted hint">Shows your last QSO from Wavelog, or a station you click</div>`;
         const dx = ctx.dx;
         if (dx) {

@@ -18,7 +18,7 @@ export class TopBar implements Panel {
     el.innerHTML = `
       <div class="ident">
         <div class="call">${cfg.callsign || "NOCALL"}</div>
-        <div class="grid muted">${cfg.grid || "set grid in config.json"}${cfg.demo ? ' · <span class="demo">DEMO</span>' : ""}</div>
+        <div class="grid muted">${cfg.grid || "set grid in Settings"}${cfg.demo ? ' · <span class="demo">DEMO</span>' : ""}</div>
       </div>
       <div class="clock">
         <div class="utc"></div>

@@ -31,12 +31,12 @@ export class NeededPanel {
             this.head.innerHTML = "";
             this.body.innerHTML = `<div class="muted hint">${this.cfg.dxhunter
                 ? "Connecting to DX Hunter…"
-                : 'Add your DX Hunter address and login to the "dxhunter" section of config.json to see the DXCC you still need here.'}</div>`;
+                : "Turn on the DX Hunter plugin in Settings (⚙ › Plugins) to see the DXCC you still need here."}</div>`;
             return;
         }
         if (!d.ok) {
             this.head.innerHTML = "";
-            this.body.innerHTML = `<div class="wlerror" title="Run ./qthclock -check-dxhunter for details">DX Hunter: ${esc(d.error ?? "")}</div>`;
+            this.body.innerHTML = `<div class="wlerror" title="Settings › Plugins › DX Hunter › Test shows details">DX Hunter: ${esc(d.error ?? "")}</div>`;
             return;
         }
         const st = d.stats;

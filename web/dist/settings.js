@@ -4,6 +4,9 @@ export const THEMES = [
     { id: "dark", label: "Dark" }, { id: "ocean", label: "Ocean" }, { id: "slate", label: "Slate" },
     { id: "amber", label: "Amber" }, { id: "phosphor", label: "Phosphor" }, { id: "night", label: "Night (red)" },
     { id: "light", label: "Light" },
+    { id: "hacker", label: "Hacker" }, { id: "wargames", label: "WarGames" }, { id: "synthwave", label: "Synthwave" },
+    { id: "tron", label: "Tron" }, { id: "vintage", label: "Vintage radio" }, { id: "solarized", label: "Solarized" },
+    { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
 ];
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */
 export const SETTINGS_VERSION = 3;

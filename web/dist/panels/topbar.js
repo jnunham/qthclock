@@ -23,6 +23,7 @@ export class TopBar {
       </div>
       <div class="radio"></div>
       <div class="needed-badge" hidden></div>
+      <div class="defcon" title="WarGames theme: DEFCON from the planetary K index"></div>
       <div class="solar"></div>
       <div class="status"></div>`;
         this.utc = el.querySelector(".utc");
@@ -31,7 +32,9 @@ export class TopBar {
         this.status = el.querySelector(".status");
         this.radio = el.querySelector(".radio");
         this.needed = el.querySelector(".needed-badge");
+        this.defcon = el.querySelector(".defcon");
     }
+    defcon;
     needed;
     update(ctx) {
         const s = this.settings();
@@ -69,6 +72,16 @@ export class TopBar {
         <span class="muted">${n.m}${total > 1 ? ` · +${total - 1} more` : ""}</span>`;
             this.needed.title = `${n.entity} · ${n.f.toFixed(1)} kHz · ${ctx.dxhunter?.profile ?? "needed"} (DX Hunter)`;
         }
+        // WarGames theme: the geomagnetic field as a DEFCON level (shown by CSS
+        // only in that theme). Quiet sun = DEFCON 5, severe storm = DEFCON 1.
+        const kp = ctx.solar?.kp;
+        const level = kp == null ? 5 : kp >= 7 ? 1 : kp >= 5 ? 2 : kp >= 4 ? 3 : kp >= 3 ? 4 : 5;
+        const defcon = `<span class="dlabel">DEFCON</span><span class="dlevel">${level}</span>`;
+        if (this.defcon.dataset.level !== String(level)) {
+            this.defcon.dataset.level = String(level);
+            this.defcon.innerHTML = defcon;
+        }
+        this.defcon.title = `WarGames theme: DEFCON ${level} from Kp ${kp?.toFixed(2) ?? "?"}`;
         this.solar.hidden = !s.show.solar;
         this.solar.innerHTML = renderSolar(ctx.solar);
         this.status.innerHTML = `

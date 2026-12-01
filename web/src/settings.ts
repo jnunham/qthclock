@@ -2,11 +2,15 @@
 // tablet) can have its own layout while sharing one server.
 
 export type Preset = "balanced" | "map" | "spots" | "wall";
-export type Theme = "dark" | "ocean" | "slate" | "amber" | "phosphor" | "night" | "light";
+export type Theme = "dark" | "ocean" | "slate" | "amber" | "phosphor" | "night" | "light"
+  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast";
 export const THEMES: { id: Theme; label: string }[] = [
   { id: "dark", label: "Dark" }, { id: "ocean", label: "Ocean" }, { id: "slate", label: "Slate" },
   { id: "amber", label: "Amber" }, { id: "phosphor", label: "Phosphor" }, { id: "night", label: "Night (red)" },
   { id: "light", label: "Light" },
+  { id: "hacker", label: "Hacker" }, { id: "wargames", label: "WarGames" }, { id: "synthwave", label: "Synthwave" },
+  { id: "tron", label: "Tron" }, { id: "vintage", label: "Vintage radio" }, { id: "solarized", label: "Solarized" },
+  { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
 ];
 
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */

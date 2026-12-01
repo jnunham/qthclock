@@ -69,6 +69,110 @@
 }
 :root[data-theme="night"] #map canvas { filter: grayscale(1) sepia(1) hue-rotate(-50deg) saturate(4) brightness(0.75); }
 
+/* ---- Character themes --------------------------------------------------- */
+:root { --mono: ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "DejaVu Sans Mono", "Liberation Mono", monospace; }
+.defcon { display: none; }
+
+/* Hacker: Matrix green on black, terminal type, a soft glow and scan lines. */
+:root[data-theme="hacker"] {
+  --bg: #000; --panel: #020a03; --panel-2: #04140a; --line: #0b3d1a;
+  --text: #00ff41; --muted: #00a32a; --accent: #39ff14; --good: #00ff41; --fair: #d4ff00; --poor: #ff3131;
+  --map-sea: #000; --map-land: #031a08; --map-border: rgba(0, 255, 65, 0.35); --map-grid: rgba(0, 255, 65, 0.07); --map-night-alpha: 0.6;
+  --map-coast: rgba(0, 255, 65, 0.75); --map-state: rgba(0, 255, 65, 0.15);
+}
+:root[data-theme="hacker"] body { font-family: var(--mono); text-shadow: 0 0 0.35rem rgba(0, 255, 65, 0.45); }
+:root[data-theme="hacker"] .panel { border-radius: 0; border-color: #0b5d22; }
+:root[data-theme="hacker"] .panel h2::before { content: "> "; color: var(--accent); }
+:root[data-theme="hacker"] .panel h2::after { content: "_"; animation: blink 1.1s steps(1) infinite; }
+:root[data-theme="hacker"] body::after, :root[data-theme="wargames"] body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.18) 0 1px, transparent 1px 3px);
+}
+@keyframes blink { 50% { opacity: 0; } }
+
+/* WarGames: the NORAD big board. Black, cyan vector coastlines, DEFCON. */
+:root[data-theme="wargames"] {
+  --bg: #000; --panel: #00060c; --panel-2: #001424; --line: #0a3a5c;
+  --text: #cfefff; --muted: #4fa3d1; --accent: #36d6ff; --good: #36d6ff; --fair: #ffe14d; --poor: #ff2b2b;
+  --map-sea: #000; --map-land: #00070d; --map-border: rgba(54, 214, 255, 0.45); --map-grid: rgba(54, 214, 255, 0.10); --map-night-alpha: 0.5;
+  --map-coast: rgba(120, 230, 255, 0.95); --map-state: rgba(54, 214, 255, 0.22);
+}
+:root[data-theme="wargames"] body { font-family: var(--mono); letter-spacing: 0.02em; }
+:root[data-theme="wargames"] .panel { border-radius: 0; border-color: #0d5a8a; box-shadow: inset 0 0 1.2rem rgba(54, 214, 255, 0.06); }
+:root[data-theme="wargames"] .panel h2 { color: var(--accent); letter-spacing: 0.18em; }
+:root[data-theme="wargames"] #map canvas { filter: drop-shadow(0 0 2px rgba(54, 214, 255, 0.55)); }
+:root[data-theme="wargames"] .defcon { display: flex; align-items: center; gap: 0.5rem; padding: 0.2rem 0.75rem;
+  border: 2px solid var(--accent); font-family: var(--mono); font-weight: 700; letter-spacing: 0.15em; }
+.defcon .dlabel { font-size: 0.85rem; }
+.defcon .dlevel { font-size: 1.6rem; line-height: 1; }
+:root[data-theme="wargames"] .defcon[data-level="5"] { color: #36d6ff; border-color: #36d6ff; }
+:root[data-theme="wargames"] .defcon[data-level="4"] { color: #5dff7a; border-color: #5dff7a; }
+:root[data-theme="wargames"] .defcon[data-level="3"] { color: #ffe14d; border-color: #ffe14d; }
+:root[data-theme="wargames"] .defcon[data-level="2"] { color: #ff8a1f; border-color: #ff8a1f; }
+:root[data-theme="wargames"] .defcon[data-level="1"] { color: #fff; background: #d10000; border-color: #ff2b2b; animation: blink 1s steps(1) infinite; }
+
+/* Synthwave: deep purple, hot pink and cyan neon. */
+:root[data-theme="synthwave"] {
+  --bg: #12002b; --panel: #1d0640; --panel-2: #2a0b55; --line: #4b1a80;
+  --text: #fbe7ff; --muted: #c08ae6; --accent: #ff2bd6; --good: #2de2e6; --fair: #ffd319; --poor: #ff3864;
+  --map-sea: #160033; --map-land: #3b0f63; --map-border: rgba(255, 43, 214, 0.40); --map-grid: rgba(45, 226, 230, 0.08); --map-night-alpha: 0.5;
+  --map-coast: rgba(45, 226, 230, 0.75); --map-state: rgba(255, 43, 214, 0.18);
+}
+:root[data-theme="synthwave"] body { background: linear-gradient(180deg, #12002b 0%, #24004a 70%, #3a005c 100%); }
+:root[data-theme="synthwave"] .panel { border-color: #ff2bd655; box-shadow: 0 0 1rem rgba(255, 43, 214, 0.12); }
+:root[data-theme="synthwave"] .panel h2 { color: #2de2e6; text-shadow: 0 0 0.4rem rgba(45, 226, 230, 0.7); }
+:root[data-theme="synthwave"] #topbar .call, :root[data-theme="synthwave"] #topbar .utc { text-shadow: 0 0 0.5rem rgba(255, 43, 214, 0.8); }
+
+/* Tron: black with glowing cyan edges. */
+:root[data-theme="tron"] {
+  --bg: #000; --panel: #01080c; --panel-2: #031620; --line: #0b4a63;
+  --text: #dffbff; --muted: #6fc3d8; --accent: #6ff3ff; --good: #6ff3ff; --fair: #ffb347; --poor: #ff5e3a;
+  --map-sea: #000; --map-land: #021a24; --map-border: rgba(111, 243, 255, 0.40); --map-grid: rgba(111, 243, 255, 0.09); --map-night-alpha: 0.55;
+  --map-coast: rgba(111, 243, 255, 0.85); --map-state: rgba(111, 243, 255, 0.18);
+}
+:root[data-theme="tron"] .panel { border-color: #6ff3ff88; box-shadow: 0 0 0.6rem rgba(111, 243, 255, 0.35), inset 0 0 0.8rem rgba(111, 243, 255, 0.08); }
+:root[data-theme="tron"] .panel h2 { color: var(--accent); letter-spacing: 0.22em; }
+:root[data-theme="tron"] #topbar { box-shadow: 0 0 0.8rem rgba(111, 243, 255, 0.35); }
+
+/* Vintage radio: walnut cabinet and a glowing amber dial. */
+:root[data-theme="vintage"] {
+  --bg: #1b120b; --panel: #2a1c11; --panel-2: #352416; --line: #5a3d22;
+  --text: #f6e6c8; --muted: #c9a678; --accent: #ffb547; --good: #9fd36b; --fair: #ffc85a; --poor: #e8664a;
+  --map-sea: #20160d; --map-land: #4a3420; --map-border: rgba(255, 210, 140, 0.35); --map-grid: rgba(255, 210, 140, 0.06); --map-night-alpha: 0.55;
+  --map-coast: rgba(255, 210, 140, 0.6); --map-state: rgba(255, 210, 140, 0.16);
+}
+:root[data-theme="vintage"] body { font-family: Georgia, "Iowan Old Style", "Palatino Linotype", serif; }
+:root[data-theme="vintage"] .panel { border-color: #6b4a2a; box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.08); }
+:root[data-theme="vintage"] #topbar .utc { color: #ffb547; text-shadow: 0 0 0.6rem rgba(255, 170, 60, 0.6); font-family: var(--mono); }
+
+/* Solarized (dark). */
+:root[data-theme="solarized"] {
+  --bg: #002b36; --panel: #073642; --panel-2: #0b3f4d; --line: #1d5563;
+  --text: #eee8d5; --muted: #93a1a1; --accent: #268bd2; --good: #859900; --fair: #b58900; --poor: #dc322f;
+  --map-sea: #00252e; --map-land: #2d4a3e; --map-border: rgba(238, 232, 213, 0.30); --map-grid: rgba(238, 232, 213, 0.05); --map-night-alpha: 0.5;
+  --map-coast: rgba(238, 232, 213, 0.5); --map-state: rgba(238, 232, 213, 0.14);
+}
+
+/* Nord: cool arctic blues. */
+:root[data-theme="nord"] {
+  --bg: #242933; --panel: #2e3440; --panel-2: #3b4252; --line: #4c566a;
+  --text: #eceff4; --muted: #a3acbd; --accent: #88c0d0; --good: #a3be8c; --fair: #ebcb8b; --poor: #bf616a;
+  --map-sea: #2a303c; --map-land: #434c5e; --map-border: rgba(216, 222, 233, 0.30); --map-grid: rgba(216, 222, 233, 0.05); --map-night-alpha: 0.45;
+  --map-coast: rgba(216, 222, 233, 0.5); --map-state: rgba(216, 222, 233, 0.14);
+}
+
+/* High contrast: pure black and white, bold colours, thicker lines. */
+:root[data-theme="contrast"] {
+  --bg: #000; --panel: #000; --panel-2: #141414; --line: #ffffff;
+  --text: #fff; --muted: #d0d0d0; --accent: #00e5ff; --good: #00ff6a; --fair: #ffe600; --poor: #ff3b3b;
+  --map-sea: #000; --map-land: #262626; --map-border: rgba(255, 255, 255, 0.7); --map-grid: rgba(255, 255, 255, 0.08); --map-night-alpha: 0.5;
+  --map-coast: rgba(255, 255, 255, 0.95); --map-state: rgba(255, 255, 255, 0.3);
+}
+:root[data-theme="contrast"] body { font-weight: 500; }
+:root[data-theme="contrast"] .panel { border-width: 2px; }
+:root[data-theme="contrast"] .panel h2 { color: #fff; }
+@media (prefers-reduced-motion: reduce) { .panel h2::after, .defcon { animation: none !important; } }
+
 * { box-sizing: border-box; }
 html, body { margin: 0; height: 100%; background: var(--bg); color: var(--text); }
 body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; overflow: hidden; }

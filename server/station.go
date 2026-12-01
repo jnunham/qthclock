@@ -67,20 +67,65 @@ func validateStation(call, grid string) (string, string, error) {
 	return call, g, nil
 }
 
-func (s *station) setStation(call, grid string) error {
+// feedForm is the "Spots" part of the station form: where spots come from
+// and how close a spotter must be. Nil means "leave as they are".
+type feedForm struct {
+	PSKReporter bool    `json:"pskreporter"`
+	RBN         bool    `json:"rbn"`
+	Cluster     bool    `json:"cluster"`
+	ClusterAddr string  `json:"clusterAddr"`
+	NearKm      float64 `json:"nearKm"`
+}
+
+func (c Config) feeds() feedForm {
+	return feedForm{PSKReporter: c.PSKReporter.Enabled, RBN: c.RBN.Enabled, Cluster: c.Cluster.Enabled,
+		ClusterAddr: c.Cluster.Addr, NearKm: c.NearKm}
+}
+
+func applyFeeds(c *Config, f *feedForm) error {
+	if f == nil {
+		return nil
+	}
+	addr := strings.TrimSpace(f.ClusterAddr)
+	if f.Cluster || addr != "" {
+		host, port, err := net.SplitHostPort(addr)
+		if err != nil || host == "" || port == "" {
+			return fmt.Errorf("DX cluster address should be host:port, e.g. dxc.nc7j.com:7373")
+		}
+	}
+	if f.NearKm < 50 || f.NearKm > 20000 {
+		return fmt.Errorf("spotter distance should be between 50 and 20000 km")
+	}
+	c.PSKReporter.Enabled, c.RBN.Enabled, c.Cluster.Enabled = f.PSKReporter, f.RBN, f.Cluster
+	if addr != "" {
+		c.Cluster.Addr = addr
+	}
+	c.NearKm = f.NearKm
+	return nil
+}
+
+func (s *station) setStation(call, grid string, feeds *feedForm) error {
 	call, grid, err := validateStation(call, grid)
 	if err != nil {
 		return err
 	}
 	s.mu.Lock()
-	s.cfg.Callsign, s.cfg.Grid = call, grid
-	cfg := s.cfg
+	next := s.cfg
+	next.Callsign, next.Grid = call, grid
+	if err := applyFeeds(&next, feeds); err != nil {
+		s.mu.Unlock()
+		return err
+	}
+	moved := next.Callsign != s.cfg.Callsign || next.Grid != s.cfg.Grid
+	s.cfg = next
 	s.mu.Unlock()
-	if err := saveConfig(s.path, cfg, s.fileDemo); err != nil {
+	if err := saveConfig(s.path, next, s.fileDemo); err != nil {
 		return fmt.Errorf("saving %s: %w", s.path, err)
 	}
 	log.Printf("station set to %s in %s; restarting feeds", call, grid)
-	s.hub.Reset()
+	if moved {
+		s.hub.Reset()
+	}
 	s.start()
 	return nil
 }
@@ -175,7 +220,7 @@ func promptStation(cfg *Config) error {
 		return line, nil
 	}
 	fmt.Println()
-	fmt.Println("Welcome to QTHClock. Let's set up your station (you can change this later in config.json).")
+	fmt.Println("Welcome to QTHClock. Let's set up your station (you can change it later in Settings in the browser).")
 	call, grid := cfg.Callsign, cfg.Grid
 	for {
 		var err error
@@ -253,7 +298,7 @@ func newWavelog(cfg Config, add func(...logbook.QSO), status func(bool, string))
 // checkWavelog runs one Wavelog fetch and prints the result (qthclock -check-wavelog).
 func checkWavelog(cfg Config) int {
 	if cfg.Wavelog.URL == "" || cfg.Wavelog.APIKey == "" {
-		fmt.Println(`Set "url" and "apiKey" in the "wavelog" section of config.json first.`)
+		fmt.Println(`Set up Wavelog first: Settings › Plugins › Wavelog in the browser.`)
 		return 1
 	}
 	kind := "classic API key (api/get_contacts_adif)"

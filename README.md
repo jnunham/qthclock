@@ -24,19 +24,18 @@ git clone https://github.com/jnunham/qthclock.git ~/qthclock
 cd ~/qthclock && sudo docker compose up -d --build
 ```
 
-Open `http://<this-machine's-IP>:8073`. The first visit asks for your callsign and grid, what you want on screen, and which plugins to set up. Everything is stored in the Docker volume `qthclock_qthclock-data`, so rebuilding or upgrading keeps your settings. To use another port, create a file named `.env` containing `QTHCLOCK_PORT=8080` and run the command again.
+Open `http://<this-machine's-IP>:8073`. Setup runs in the browser — no files to edit:
 
-**Moving from a Raspberry Pi:** on the new machine, in the `~/qthclock` folder, run
+1. **Your station** — callsign, grid square, where spots come from (PSK Reporter, Reverse Beacon Network, a DX cluster of your choice) and how far away a spotter can be.
+2. **What to see** — layout (Balanced, Map only, Lists focus, Wall/TV) and panels.
+3. **Optional integrations** — tick **Wavelog** and/or **DX Hunter** if you use them and you'll be asked for their details; leave both unticked if you don't. QTHClock works fully without them, and their panels only appear when they're on.
 
-```bash
-bash scripts/import-from-pi.sh pi@<pi-address>
-```
-
-It copies the Pi's `config.json` and `data/` (layout, plugins, caches) into the container, starts it, and tells you how to stop the Pi's copy.
+Change any of it later in Settings (⚙ or press **s**): *Station* reopens step 1, *Plugins* turns integrations on or off. Everything is stored in the Docker volume `qthclock_qthclock-data`, so rebuilding or updating keeps your settings. To use another port, create a file named `.env` containing `QTHCLOCK_PORT=8080` and run the command again.
 
 **Updates:** when a new version is pushed to GitHub, an **Update available** button appears in the top bar (checked hourly; Settings › Updates › *Check now* checks immediately). The dialog lists what changed; **Update now** pulls the new code, rebuilds and restarts QTHClock, and every open screen reloads by itself. If the new version doesn't pass its health check, the previous one is put back automatically.
 
 This is done by the small `updater` container in `compose.yaml`. It needs access to Docker to rebuild QTHClock, so it has no open port: only QTHClock can reach it, with a token the two share. It won't touch the folder if you've edited files in it by hand. Don't want it? Delete the `updater:` service (and the two `QTHCLOCK_UPDATER_` lines) from `compose.yaml`, and update by hand with `git pull && sudo docker compose up -d --build`. If an update ever changes the updater itself, run that command once.
+
 **Logs:** `sudo docker compose logs --tail=100 qthclock`  ·  **Connection tests:** `sudo docker compose exec qthclock /app/qthclock -config /data/config.json -check-dxhunter` (or `-check-wavelog`)
 
 QTHClock only makes outgoing connections (RBN, PSK Reporter, NOAA, your Wavelog and DX Hunter), so the container uses Docker's normal networking. If Wavelog or DX Hunter run on the same machine, give their address as the machine's LAN IP, not `localhost`.

@@ -93,7 +93,8 @@ async function main() {
         setUnits(settings.units);
         root.style.setProperty("--scale", String(settings.scale));
         const visible = ids
-            .filter(([, id]) => settings.show[id] && (id !== "needed" || cfg.dxhunter))
+            // Plugin panels only appear when their plugin is on.
+            .filter(([, id]) => settings.show[id] && (id !== "needed" || cfg.dxhunter) && (id !== "log" || cfg.wavelog))
             .map(([, id]) => id);
         const body = document.getElementById("body");
         const remPx = parseFloat(getComputedStyle(root).fontSize) || 16;
@@ -135,7 +136,11 @@ async function main() {
         },
         wavelog: (w) => {
             wavelog = w;
-            cfg.wavelog = !w.off;
+            const on = !w.off || cfg.demo;
+            if (on !== cfg.wavelog) {
+                cfg.wavelog = on;
+                applyLayout();
+            }
             tick(true);
         },
         dxhunter: (d) => {

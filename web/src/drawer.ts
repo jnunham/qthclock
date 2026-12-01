@@ -23,7 +23,7 @@ export function initDrawer(
       `<label class="check"><input type="checkbox" data-show="${key}" ${s.show[key] ? "checked" : ""}> ${label}</label>`;
     drawer.innerHTML = `
       <div class="drawer-head"><h2>Settings <span class="muted small">apply to every screen</span></h2><button class="close" aria-label="Close">✕</button></div>
-      <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · change…</button>
+      <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · spot sources · change…</button>
 
       <div class="updates" hidden>
         <h3>Updates</h3>
@@ -41,7 +41,7 @@ export function initDrawer(
       <div class="checks">
         ${checkbox("clock", "Clock")}${checkbox("space", "Space weather")}
         ${checkbox("dedx", "DE / DX")}${checkbox("mySignal", "My signal")}
-        ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs")}
+        ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs (Wavelog plugin)")}
         ${checkbox("needed", "DXCC needed (DX Hunter plugin)")}
         ${checkbox("arcs", "Lines to stations hearing me")}
         ${checkbox("grayline", "Gray line")}${checkbox("solar", "Solar numbers in top bar")}

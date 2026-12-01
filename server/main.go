@@ -144,7 +144,8 @@ func main() {
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := st.config()
 		out := map[string]any{"callsign": c.Callsign, "grid": c.Grid,
-			"demo": c.Demo.Enabled, "nearKm": c.NearKm, "configured": c.configured(), "boot": boot, "ips": lanIPs()}
+			"demo": c.Demo.Enabled, "nearKm": c.NearKm, "configured": c.configured(), "boot": boot, "ips": lanIPs(),
+			"feeds": c.feeds()}
 		if la, lo, ok := geo.GridToLatLon(c.Grid); ok {
 			out["lat"], out["lon"] = la, lo
 		}
@@ -153,17 +154,20 @@ func main() {
 		} else if c.Demo.Enabled {
 			out["country"], out["cont"] = "United States", "NA"
 		}
-		out["wavelog"] = c.Wavelog.Enabled && c.Wavelog.URL != "" && c.Wavelog.APIKey != ""
+		out["wavelog"] = (c.Wavelog.Enabled && c.Wavelog.URL != "" && c.Wavelog.APIKey != "") || c.Demo.Enabled
 		out["dxhunter"] = c.DXHunter.Enabled || c.Demo.Enabled
 		writeJSON(w, out)
 	})
 	mux.HandleFunc("POST /api/setup", func(w http.ResponseWriter, r *http.Request) {
-		var req struct{ Callsign, Grid string }
+		var req struct {
+			Callsign, Grid string
+			Feeds          *feedForm
+		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
-		if err := st.setStation(req.Callsign, req.Grid); err != nil {
+		if err := st.setStation(req.Callsign, req.Grid, req.Feeds); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			writeJSON(w, map[string]string{"error": err.Error()})
 			return

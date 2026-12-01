@@ -132,3 +132,23 @@ func TestUpdateRelay(t *testing.T) {
 		t.Fatalf("no updater: %s", rec.Body)
 	}
 }
+
+func TestApplyFeeds(t *testing.T) {
+	c := defaultConfig()
+	if err := applyFeeds(&c, &feedForm{Cluster: true, ClusterAddr: "nohost", NearKm: 1000}); err == nil {
+		t.Error("bad cluster address accepted")
+	}
+	if err := applyFeeds(&c, &feedForm{NearKm: 10}); err == nil {
+		t.Error("tiny distance accepted")
+	}
+	if err := applyFeeds(&c, &feedForm{PSKReporter: true, Cluster: true, ClusterAddr: " dx.example:7300 ", NearKm: 800}); err != nil {
+		t.Fatal(err)
+	}
+	if c.RBN.Enabled || !c.Cluster.Enabled || c.Cluster.Addr != "dx.example:7300" || c.NearKm != 800 {
+		t.Fatalf("applied: %+v", c.feeds())
+	}
+	before := c
+	if err := applyFeeds(&c, nil); err != nil || c.feeds() != before.feeds() {
+		t.Fatal("nil feeds changed something")
+	}
+}

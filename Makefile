@@ -4,7 +4,7 @@
 
 export PATH := /usr/local/go/bin:$(PATH)
 
-.PHONY: all build web server run demo test watch pi prereqs clean
+.PHONY: all build web server run demo test watch pi prereqs clean embed windows
 
 all: build
 
@@ -44,3 +44,13 @@ pi: web
 
 clean:
 	rm -f qthclock qthclock-pi
+
+# Copy the web front end into the server so it's built into the binary
+# (single-file downloads such as the Windows exe).
+embed: web
+	rm -rf server/webfs/web && mkdir -p server/webfs/web
+	cp -r web/index.html web/styles.css web/dist server/webfs/web/
+
+# qthclock.exe for Windows (64-bit), with the web page built in.
+windows: embed
+	cd server && CGO_ENABLED=0 GOOS=windows GOARCH=amd64 go build -trimpath -ldflags "-s -w" -o ../qthclock.exe .

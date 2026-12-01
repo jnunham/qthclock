@@ -16,6 +16,11 @@ export function initDrawer(cfg, get, editStation, set) {
       <div class="drawer-head"><h2>Settings <span class="muted small">apply to every screen</span></h2><button class="close" aria-label="Close">✕</button></div>
       <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · spot sources · change…</button>
 
+      <div class="autostart" hidden>
+        <h3>Windows</h3>
+        <label class="check"><input type="checkbox" data-autostart> Start QTHClock when I log in to Windows</label>
+      </div>
+
       <div class="updates" hidden>
         <h3>Updates</h3>
         <div class="plugin"><span class="uver muted small"></span><button data-update="check">Check now</button><button data-update="open" hidden>Update…</button></div>
@@ -127,6 +132,8 @@ export function initDrawer(cfg, get, editStation, set) {
         fn();
         drawer.scrollTop = top;
         void renderPlugins();
+        paintUpdates();
+        void paintAutostart();
     };
     // Plugins: an on/off switch each; switching on something that isn't set up
     // yet (or pressing "Set up…") opens its form.
@@ -170,16 +177,27 @@ export function initDrawer(cfg, get, editStation, set) {
         await setEnabled(p, t.checked);
         void renderPlugins();
     });
-    let painting = false;
-    const paintUpdates = () => !painting && (painting = true) && onUpdateStatus((u) => {
+    // The drawer is rebuilt on every settings change, so remember the last
+    // update status and repaint it into the new DOM each time.
+    let lastUpdate;
+    const applyUpdate = () => {
+        const u = lastUpdate;
         const box = drawer.querySelector(".updates");
-        if (!box)
+        if (!box || !u)
             return;
         box.hidden = !!u.unavailable;
         box.querySelector(".uver").textContent = u.state === "updating" ? "Updating…"
             : `Version ${u.current ?? "?"} · ${u.behind ? `${u.behind} update${u.behind > 1 ? "s" : ""} available` : "up to date"}`;
         box.querySelector('[data-update="open"]').hidden = !u.behind;
-    });
+    };
+    let painting = false;
+    const paintUpdates = () => {
+        if (!painting) {
+            painting = true;
+            onUpdateStatus((u) => { lastUpdate = u; applyUpdate(); });
+        }
+        applyUpdate();
+    };
     drawer.addEventListener("click", async (e) => {
         const which = e.target.dataset.update;
         if (which === "check") {
@@ -198,11 +216,38 @@ export function initDrawer(cfg, get, editStation, set) {
         if (p)
             void setupPlugin(p);
     });
+    // "Start with Windows" (only offered by the Windows app).
+    const paintAutostart = async () => {
+        const box = drawer.querySelector(".autostart");
+        if (!box)
+            return;
+        try {
+            const a = await fetch("api/autostart").then((r) => r.json());
+            box.hidden = !a.supported;
+            box.querySelector("[data-autostart]").checked = !!a.enabled;
+        }
+        catch {
+            box.hidden = true;
+        }
+    };
+    drawer.addEventListener("change", async (e) => {
+        const t = e.target;
+        if (!("autostart" in t.dataset))
+            return;
+        e.stopPropagation();
+        t.disabled = true;
+        await fetch("api/autostart", {
+            method: "PUT", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ enabled: t.checked }),
+        }).catch(() => undefined);
+        t.disabled = false;
+        void paintAutostart();
+    });
     const open = () => {
         drawer.hidden = false;
         render();
         void renderPlugins();
         paintUpdates();
+        void paintAutostart();
     };
     gear.addEventListener("click", () => (drawer.hidden ? open() : (drawer.hidden = true)));
     // Kiosk-friendly: the gear fades out when the mouse is idle.

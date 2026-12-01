@@ -1,4 +1,8 @@
 /qthclock
 /qthclock-pi
+/qthclock.exe
 /config.json
 /data/
+
+# web front end copied in for embedding (see server/webfs/README.md)
+server/webfs/web/

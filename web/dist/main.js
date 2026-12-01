@@ -197,7 +197,12 @@ async function main() {
             manual = undefined;
         const q = qsos[0];
         const last = q && q.lat != null && q.lon != null && now - q.t < LAST_QSO_MS
-            ? { call: q.call, lat: q.lat, lon: q.lon, grid: q.grid, reason: "last" }
+            ? {
+                call: q.call, lat: q.lat, lon: q.lon, reason: "last",
+                grid: q.loc === "grid" || !q.loc ? q.grid : undefined,
+                approx: q.loc === "state" || q.loc === "country" ? q.loc : undefined,
+                place: q.place,
+            }
             : undefined;
         const dx = manual?.sel || last;
         const ctx = {

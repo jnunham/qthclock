@@ -82,6 +82,10 @@ export interface QSO {
   sent?: string;
   rcvd?: string;
   grid?: string;
+  state?: string;
+  /** How lat/lon were found: "grid" (from the log), "state" (state centre) or "country" (rough). */
+  loc?: "grid" | "state" | "country";
+  place?: string; // the state or country for "state" / "country"
   name?: string;
   country?: string;
   src: string;
@@ -123,7 +127,11 @@ export interface DXSelection {
   call: string;
   lat: number;
   lon: number;
+  /** The station's real grid, if known. Never made up from lat/lon. */
   grid?: string;
+  /** Set when the position is only a guess: the state's or the country's centre. */
+  approx?: "state" | "country";
+  place?: string; // the state or country that guess is for
   spot?: Spot;
   /** Why this station is the DX: you're working it, you clicked it, or it was picked automatically. */
   reason?: "working" | "manual" | "last";

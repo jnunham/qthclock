@@ -1,4 +1,5 @@
-import { approxLocal, bearing, distanceKm, hhmm, km, sunTimes, toGrid } from "../astro.js";
+import { approxLocal, bearing, distanceKm, hhmm, km, sunTimes } from "../astro.js";
+const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /**
  * HamClock's DE and DX boxes: where I am, where the selected station is, and
  * the path between us. Click any station on the map or in a list to set DX.
@@ -41,7 +42,9 @@ export class DeDx {
             const s = dx.spot;
             const heard = s ? `<div class="muted small">${s.f.toFixed(1)} kHz ${s.m}${s.snr != null ? ` · ${s.snr} dB` : ""} · ${relText(s.rel)}</div>` : "";
             dxHtml = `
-        <div class="kv"><span>${dx.grid || toGrid(dx.lat, dx.lon).slice(0, 4)}</span><span class="muted">${sunLine(dx.lat, dx.lon)}</span></div>
+        <div class="kv"><span>${dx.grid ? esc(dx.grid)
+                : `<span title="No grid for this station: placed at the centre of its ${dx.approx === "state" ? "state" : "country"}, so times and bearings are approximate">≈ ${esc(dx.place || "approx.")}</span>`}</span><span class="muted">${sunLine(dx.lat, dx.lon)}</span></div>
+        ${dx.grid ? "" : `<div class="muted small">no grid in ${dx.reason === "last" ? "log" : "spot"}</div>`}
         <div class="kv"><span>~${loc.time} local</span><span class="muted">UTC${loc.offset >= 0 ? "+" : ""}${loc.offset}</span></div>
         ${path}${heard}`;
         }

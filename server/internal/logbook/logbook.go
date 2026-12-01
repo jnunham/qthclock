@@ -9,13 +9,19 @@ import (
 )
 
 type QSO struct {
-	Call    string   `json:"call"`
-	Time    int64    `json:"t"` // unix ms (QSO start)
-	Band    string   `json:"b,omitempty"`
-	Mode    string   `json:"m,omitempty"`
-	RSTSent string   `json:"sent,omitempty"`
-	RSTRcvd string   `json:"rcvd,omitempty"`
-	Grid    string   `json:"grid,omitempty"`
+	Call    string `json:"call"`
+	Time    int64  `json:"t"` // unix ms (QSO start)
+	Band    string `json:"b,omitempty"`
+	Mode    string `json:"m,omitempty"`
+	RSTSent string `json:"sent,omitempty"`
+	RSTRcvd string `json:"rcvd,omitempty"`
+	Grid    string `json:"grid,omitempty"`
+	State   string `json:"state,omitempty"` // ADIF STATE (US state / Canadian province)
+	// Loc says how Lat/Lon were found: "grid" (from the log), "state"
+	// (state centre) or "country" (the DXCC entity's single cty.dat point).
+	// Only "grid" is precise; Place names the area for the others.
+	Loc     string   `json:"loc,omitempty"`
+	Place   string   `json:"place,omitempty"`
 	Name    string   `json:"name,omitempty"`
 	Country string   `json:"country,omitempty"`
 	Source  string   `json:"src"`
@@ -41,9 +47,6 @@ func (r *Recent) Add(qs ...QSO) {
 	r.mu.Lock()
 	for _, q := range qs {
 		q.Call = strings.ToUpper(q.Call)
-		if r.Locate != nil && q.Lat == nil {
-			r.Locate(&q)
-		}
 		q.Band = strings.ToLower(q.Band)
 		merged := false
 		for i, e := range r.list {
@@ -62,6 +65,15 @@ func (r *Recent) Add(qs ...QSO) {
 			r.list = append(r.list, q)
 		}
 	}
+	// Place each QSO from what the (merged) record now knows: a grid that
+	// arrived with the Wavelog copy must win over an earlier country guess.
+	if r.Locate != nil {
+		for i := range r.list {
+			if r.list[i].Loc != "grid" {
+				r.Locate(&r.list[i])
+			}
+		}
+	}
 	sort.Slice(r.list, func(i, j int) bool { return r.list[i].Time > r.list[j].Time })
 	if len(r.list) > r.max {
 		r.list = r.list[:r.max]
@@ -77,6 +89,9 @@ func (r *Recent) Add(qs ...QSO) {
 func fill(a, b QSO) QSO {
 	if a.Grid == "" {
 		a.Grid = b.Grid
+	}
+	if a.State == "" {
+		a.State = b.State
 	}
 	if a.Name == "" {
 		a.Name = b.Name

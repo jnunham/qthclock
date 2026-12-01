@@ -123,6 +123,7 @@ func (w *Wavelog) pollV2(ctx context.Context) error {
 			RSTSent string `json:"rst_sent"`
 			RSTRcvd string `json:"rst_rcvd"`
 			Grid    string `json:"gridsquare"`
+			State   string `json:"state"`
 			Name    string `json:"name"`
 		} `json:"data"`
 	}
@@ -140,7 +141,7 @@ func (w *Wavelog) pollV2(ctx context.Context) error {
 			mode = d.Submode
 		}
 		out = append(out, QSO{Call: d.Call, Time: t.UnixMilli(), Band: d.Band, Mode: mode,
-			RSTSent: d.RSTSent, RSTRcvd: d.RSTRcvd, Grid: d.Grid, Name: d.Name, Source: "wavelog"})
+			RSTSent: d.RSTSent, RSTRcvd: d.RSTRcvd, Grid: d.Grid, State: d.State, Name: d.Name, Source: "wavelog"})
 	}
 	if !w.primed {
 		log.Printf("wavelog: connected (API v2), %d recent QSOs", len(out))
@@ -307,7 +308,7 @@ func adifQSO(r map[string]string) (QSO, bool) {
 		mode = r["submode"]
 	}
 	return QSO{Call: r["call"], Time: t.UnixMilli(), Band: r["band"], Mode: mode,
-		RSTSent: r["rst_sent"], RSTRcvd: r["rst_rcvd"], Grid: r["gridsquare"], Name: r["name"], Country: r["country"]}, true
+		RSTSent: r["rst_sent"], RSTRcvd: r["rst_rcvd"], Grid: r["gridsquare"], State: r["state"], Name: r["name"], Country: r["country"]}, true
 }
 
 func notJSON(body []byte) error {

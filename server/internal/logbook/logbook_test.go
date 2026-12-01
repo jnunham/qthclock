@@ -111,3 +111,35 @@ func TestWavelogNoNewQSOsIsNotAnError(t *testing.T) {
 		t.Fatalf("no-new-QSOs treated as error: %v ok=%v last=%d", err, ok, w.lastID)
 	}
 }
+
+// The W8EDE case: a QSO with no grid must not be shown as if its country's
+// single cty.dat point were the station's grid.
+func TestLocateAfterMerge(t *testing.T) {
+	var got []QSO
+	r := NewRecent(10, func(q []QSO) { got = q })
+	r.Locate = func(q *QSO) { // stand-in for main's locator
+		switch {
+		case q.Grid != "":
+			q.Loc, q.Place = "grid", ""
+		case q.State == "OH":
+			q.Loc, q.Place = "state", "Ohio"
+		default:
+			q.Loc, q.Place = "country", "United States"
+		}
+	}
+	t0 := int64(1_796_160_000_000)
+	r.Add(QSO{Call: "w8ede", Time: t0, Band: "6M", Source: "wsjtx"})
+	if got[0].Loc != "country" || got[0].Place != "United States" {
+		t.Fatalf("no grid, no state: %+v", got[0])
+	}
+	// Wavelog's copy of the same QSO brings the state: now Ohio.
+	r.Add(QSO{Call: "W8EDE", Time: t0 + 60_000, Band: "6m", State: "OH", Source: "wavelog"})
+	if len(got) != 1 || got[0].Loc != "state" || got[0].Place != "Ohio" {
+		t.Fatalf("with state: %+v", got)
+	}
+	// A grid arriving later wins.
+	r.Add(QSO{Call: "W8EDE", Time: t0 + 90_000, Band: "6m", Grid: "EN81", Source: "wsjtx"})
+	if got[0].Loc != "grid" || got[0].Grid != "EN81" {
+		t.Fatalf("with grid: %+v", got[0])
+	}
+}

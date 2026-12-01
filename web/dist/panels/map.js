@@ -327,7 +327,15 @@ export class WorldMap {
                 c.lineTo(x + dx * (r + 5 * f), y + dy * (r + 5 * f));
             }
             c.stroke();
-            label(ctx.dx.call, x + r + 7 * f, y);
+            if (ctx.dx.approx) {
+                // Only a state / country centre: a dashed ring says "somewhere around here".
+                c.setLineDash([3 * f, 3 * f]);
+                c.beginPath();
+                c.arc(x, y, r * (ctx.dx.approx === "state" ? 3 : 4.5), 0, Math.PI * 2);
+                c.stroke();
+                c.setLineDash([]);
+            }
+            label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
         }
         // Home: a small dot with a soft halo.
         if (home) {

@@ -89,12 +89,23 @@ func main() {
 	}()
 
 	recent := logbook.NewRecent(10, func(q []logbook.QSO) { hub.SetState("qsos", q) })
+	// Where a QSO partner is: their grid from the log; else the centre of
+	// their US state / Canadian province; else their country's cty.dat
+	// point, which for big countries can be far off, so it's marked as such.
 	recent.Locate = func(q *logbook.QSO) {
 		if la, lo, ok := geo.GridToLatLon(q.Grid); ok {
-			q.Lat, q.Lon = spots.F(la), spots.F(lo)
-		} else if _, la, lo, ok := cty.Lookup(q.Call); ok {
-			q.Lat, q.Lon = spots.F(la), spots.F(lo)
+			q.Lat, q.Lon, q.Loc, q.Place = spots.F(la), spots.F(lo), "grid", ""
+			return
 		}
+		ent, la, lo, ok := cty.Lookup(q.Call)
+		if !ok {
+			return
+		}
+		if name, sla, slo, sok := geo.StateCenter(ent.Name, q.State); sok {
+			q.Lat, q.Lon, q.Loc, q.Place = spots.F(sla), spots.F(slo), "state", name
+			return
+		}
+		q.Lat, q.Lon, q.Loc, q.Place = spots.F(la), spots.F(lo), "country", ent.Name
 	}
 
 	// Map outlines (Natural Earth 1:50m, public domain): built once into

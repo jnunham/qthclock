@@ -21,6 +21,19 @@ Without them QTHClock needs nothing but your callsign and grid.
 Spots from everyone else in the world are filtered out on the server, so the screen stays calm and the feeds stay light.
 
 
+## Windows (no Linux needed)
+
+1. Download **[qthclock-windows-amd64.exe](https://github.com/jnunham/qthclock/releases/latest/download/qthclock-windows-amd64.exe)** from the [latest release](https://github.com/jnunham/qthclock/releases/latest) and put it somewhere you keep programs (your Documents or Desktop is fine; not *Program Files*, so it can update itself).
+2. Double-click it. A small window opens saying QTHClock is running, and your browser opens the setup: callsign, grid, spot sources, what to show, and optional Wavelog / DX Hunter.
+3. Keep the window open (minimise it). Closing it stops QTHClock.
+
+Windows may say **"Windows protected your PC"** the first time, because the app isn't signed with a paid certificate: click **More info › Run anyway**. When Windows Firewall asks, allow **private networks** if you want other screens in the house (a TV, a tablet) to open `http://<this-PC's-IP>:8073`.
+
+- **Start with Windows:** Settings (⚙ or press **s**) › *Start QTHClock when I log in to Windows*. It then starts minimised, without opening a browser.
+- **Updates:** an **Update available** button appears when a new version is released. **Update now** downloads it, checks its checksum, swaps it in and restarts; if the new version doesn't start, the previous one is put back automatically.
+- **Your settings** are in `%LOCALAPPDATA%\QTHClock` (config, layout, caches), so replacing the exe never loses them.
+- On a Windows ARM laptop, use `qthclock-windows-arm64.exe`. The same release has builds for Raspberry Pi (`qthclock-linux-arm64`, or `-arm` for 32-bit), Linux PCs and Macs; they update themselves the same way.
+
 ## Run it in Docker (any Linux box, e.g. a mini PC)
 
 QTHClock runs as one small container (about 7 MB binary, ~20 MB RAM). Copy and paste:

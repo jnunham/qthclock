@@ -15,6 +15,8 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"runtime"
+	"sync/atomic"
 	"syscall"
 	"time"
 
@@ -26,15 +28,33 @@ import (
 )
 
 func main() {
-	cfgPath := flag.String("config", "config.json", "path to config file")
+	cfgPath := flag.String("config", "", "path to config file (default: config.json here; on Windows %LOCALAPPDATA%\\QTHClock\\config.json)")
+	noBrowser := flag.Bool("no-browser", false, "don't open a browser on start (Windows/macOS)")
+	showVersion := flag.Bool("version", false, "print the version and exit")
 	demo := flag.Bool("demo", false, "generate fake spots instead of connecting to live feeds")
 	checkWL := flag.Bool("check-wavelog", false, "test the Wavelog connection once and exit")
 	checkDX := flag.Bool("check-dxhunter", false, "test the DX Hunter connection once and exit")
 	flag.Parse()
+	if *showVersion {
+		fmt.Println("QTHClock", version)
+		return
+	}
+	if *cfgPath == "" {
+		*cfgPath = defaultConfigPath()
+	}
 
 	cfg, err := loadConfig(*cfgPath)
 	if err != nil {
 		log.Fatalf("config: %v", err)
+	}
+	resolveDataDir(&cfg, *cfgPath)
+	url := localURL(cfg.Listen)
+	if !*checkWL && !*checkDX && alreadyRunning(cfg.Listen) {
+		log.Printf("QTHClock is already running at %s", url)
+		if !*noBrowser {
+			openBrowser(url)
+		}
+		return
 	}
 	if *checkWL {
 		os.Exit(checkWavelog(cfg))
@@ -46,7 +66,8 @@ func main() {
 	if *demo {
 		cfg.Demo.Enabled = true
 	}
-	if !cfg.configured() && !cfg.Demo.Enabled && stdinIsTerminal() {
+	// On Windows the browser setup wizard asks instead.
+	if !cfg.configured() && !cfg.Demo.Enabled && stdinIsTerminal() && runtime.GOOS != "windows" {
 		if err := promptStation(&cfg); err != nil {
 			log.Printf("setup: %v", err)
 		} else if err := saveConfig(*cfgPath, cfg, fileDemo); err != nil {
@@ -139,14 +160,15 @@ func main() {
 		http.ServeContent(w, r, "aurora.jpg", at, bytes.NewReader(img))
 	})
 	st.pluginRoutes(mux)
-	newUpdateRelay().routes(mux)
+	newUpdates(ctx, *cfgPath).routes(mux)
+	autostartRoutes(mux, *cfgPath)
 	mux.HandleFunc("GET /api/settings", display.get)
 	mux.HandleFunc("PUT /api/settings", display.put)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		c := st.config()
 		out := map[string]any{"callsign": c.Callsign, "grid": c.Grid,
 			"demo": c.Demo.Enabled, "nearKm": c.NearKm, "configured": c.configured(), "boot": boot, "ips": lanIPs(),
-			"feeds": c.feeds()}
+			"feeds": c.feeds(), "version": version}
 		if la, lo, ok := geo.GridToLatLon(c.Grid); ok {
 			out["lat"], out["lon"] = la, lo
 		}
@@ -190,9 +212,23 @@ func main() {
 		defer cancel()
 		srv.Shutdown(sh)
 	}()
-	printURLs(cfg.Listen, st.config().configured())
-	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+	ln, err := listen(cfg.Listen, 20*time.Second)
+	if err != nil {
 		log.Fatal(err)
+	}
+	windowsBanner(url)
+	printURLs(cfg.Listen, st.config().configured())
+	if !*noBrowser {
+		openBrowser(url)
+	}
+	currentListen, bootID = cfg.Listen, boot
+	var handingOver atomic.Bool
+	releasePort = func() { handingOver.Store(true); ln.Close() }
+	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed && !handingOver.Load() {
+		log.Fatal(err)
+	}
+	if handingOver.Load() {
+		select {} // the self-updater exits this process once the new one is up
 	}
 }
 

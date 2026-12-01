@@ -373,3 +373,14 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .view-card .checks .small { display: block; font-weight: 400; }
 .setup-card .steps { text-transform: uppercase; letter-spacing: 0.08em; }
 @media (max-width: 560px) { .view-card .checks { grid-template-columns: 1fr; } }
+
+/* In-app updates */
+.update-chip { font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0.25rem 0.7rem; border-radius: 0.4rem;
+  color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid var(--accent); }
+.update-card { width: min(36rem, 94vw); max-height: 90vh; overflow-y: auto; }
+.update-card .changes { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.update-card .changes .small { white-space: nowrap; }
+.update-card .step { color: var(--accent); }
+.update-card pre { font-size: 0.75rem; max-height: 14rem; overflow: auto; background: var(--panel-2); padding: 0.5rem; border-radius: 0.4rem; white-space: pre-wrap; }
+.update-card .actions .spacer { flex: 1; }
+.update-card button:disabled { opacity: 0.5; cursor: default; }

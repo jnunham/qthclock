@@ -1,4 +1,5 @@
 import { PRESETS, THEMES } from "./settings.js";
+import { onUpdateStatus, refreshUpdates, showUpdateDialog } from "./updates.js";
 import { PLUGIN_INFO, fetchPlugins, isSetUp, setEnabled, showPluginSetup } from "./plugins.js";
 /**
  * The settings drawer. Kept to one short screen: layout, panels, text size,
@@ -14,6 +15,11 @@ export function initDrawer(cfg, get, editStation, set) {
         drawer.innerHTML = `
       <div class="drawer-head"><h2>Settings <span class="muted small">apply to every screen</span></h2><button class="close" aria-label="Close">✕</button></div>
       <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · change…</button>
+
+      <div class="updates" hidden>
+        <h3>Updates</h3>
+        <div class="plugin"><span class="uver muted small"></span><button data-update="check">Check now</button><button data-update="open" hidden>Update…</button></div>
+      </div>
 
       <h3>Plugins</h3>
       <div class="plugins"><span class="muted small">Loading…</span></div>
@@ -164,6 +170,28 @@ export function initDrawer(cfg, get, editStation, set) {
         await setEnabled(p, t.checked);
         void renderPlugins();
     });
+    let painting = false;
+    const paintUpdates = () => !painting && (painting = true) && onUpdateStatus((u) => {
+        const box = drawer.querySelector(".updates");
+        if (!box)
+            return;
+        box.hidden = !!u.unavailable;
+        box.querySelector(".uver").textContent = u.state === "updating" ? "Updating…"
+            : `Version ${u.current ?? "?"} · ${u.behind ? `${u.behind} update${u.behind > 1 ? "s" : ""} available` : "up to date"}`;
+        box.querySelector('[data-update="open"]').hidden = !u.behind;
+    });
+    drawer.addEventListener("click", async (e) => {
+        const which = e.target.dataset.update;
+        if (which === "check") {
+            e.target.textContent = "Checking…";
+            await refreshUpdates(true);
+            e.target.textContent = "Check now";
+        }
+        else if (which === "open") {
+            drawer.hidden = true;
+            await showUpdateDialog();
+        }
+    });
     drawer.addEventListener("click", (e) => {
         const name = e.target.dataset.pluginSetup;
         const p = plugins.find((x) => x.name === name);
@@ -174,6 +202,7 @@ export function initDrawer(cfg, get, editStation, set) {
         drawer.hidden = false;
         render();
         void renderPlugins();
+        paintUpdates();
     };
     gear.addEventListener("click", () => (drawer.hidden ? open() : (drawer.hidden = true)));
     // Kiosk-friendly: the gear fades out when the mouse is idle.

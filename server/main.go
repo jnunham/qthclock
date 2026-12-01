@@ -138,6 +138,7 @@ func main() {
 		http.ServeContent(w, r, "aurora.jpg", at, bytes.NewReader(img))
 	})
 	st.pluginRoutes(mux)
+	newUpdateRelay().routes(mux)
 	mux.HandleFunc("GET /api/settings", display.get)
 	mux.HandleFunc("PUT /api/settings", display.put)
 	mux.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {

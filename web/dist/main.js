@@ -3,6 +3,7 @@ import { SpotStore } from "./store.js";
 import { connectStream } from "./stream.js";
 import { initDrawer } from "./drawer.js";
 import { TopBar } from "./panels/topbar.js";
+import { initUpdates } from "./updates.js";
 import { WorldMap, MAX_ZOOM_STEPS } from "./panels/map.js";
 import { DeDx } from "./panels/dedx.js";
 import { BandSummary } from "./panels/bandsummary.js";
@@ -68,6 +69,7 @@ async function main() {
     let dxhunter;
     let manual;
     const topbar = new TopBar(document.getElementById("topbar"), cfg, get);
+    initUpdates(document.getElementById("topbar"));
     const map = new WorldMap(document.getElementById("map"), cfg, get);
     const dedx = new DeDx(cfg);
     const mySignal = new BandSummary("me", "My signal · who hears me", cfg.callsign ? "Nobody has reported you yet. Call CQ on FT8, or check RBN for CW." : 'Set your callsign in Settings (⚙ › Station).');

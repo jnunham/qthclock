@@ -11,8 +11,11 @@ services:
       - "${QTHCLOCK_PORT:-8073}:8073"
     environment:
       TZ: ${TZ:-UTC}
+      QTHCLOCK_UPDATER_URL: http://updater:9300
+      QTHCLOCK_UPDATER_TOKEN_FILE: /run/updater/token
     volumes:
       - qthclock-data:/data
+      - updater-token:/run/updater:ro
     read_only: true
     tmpfs:
       - /tmp:size=16m
@@ -25,5 +28,35 @@ services:
         max-size: "5m"
         max-file: "3"
 
+  # In-app updates: "Update available" → Update now. This container pulls
+  # the latest code into this folder and rebuilds/restarts qthclock, rolling
+  # back if the new version fails its health check. It needs the Docker
+  # socket, so it has no published port: only qthclock can reach it, and
+  # only with the token it writes to the shared updater-token volume.
+  # Don't want in-app updates? Remove this service (and the two UPDATER
+  # lines above).
+  updater:
+    build:
+      context: .
+      dockerfile: updater/Dockerfile
+    image: qthclock-updater:local
+    restart: unless-stopped
+    init: true
+    environment:
+      COMPOSE_PROJECT_NAME: qthclock
+      UPDATER_BRANCH: main
+      UPDATER_CHECK_EVERY: 1h
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - .:/repo
+      - updater-token:/run/updater
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "2m"
+        max-file: "2"
+
 volumes:
   qthclock-data:
+  updater-token:

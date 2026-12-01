@@ -72,7 +72,11 @@ export class BandSummary implements Panel {
       const lat = this.rel === "me" ? s.dela : s.dxla;
       const lon = this.rel === "me" ? s.delo : s.dxlo;
       if (lat != null && lon != null) {
-        ctx.select({ call: this.rel === "me" ? s.de : s.dx, lat, lon, grid: this.rel === "me" ? s.deg : s.dxg, spot: s });
+        const grid = this.rel === "me" ? s.deg : s.dxg;
+        // Without a grid the position is the country's cty.dat point.
+        const place = this.rel === "me" ? undefined : s.dxc;
+        ctx.select({ call: this.rel === "me" ? s.de : s.dx, lat, lon, grid, spot: s,
+          approx: grid ? undefined : "country", place });
       }
     };
 

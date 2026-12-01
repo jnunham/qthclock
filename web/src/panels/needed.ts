@@ -101,7 +101,8 @@ export class NeededPanel implements Panel {
 
 function pick(ctx: UpdateContext, s: NeededSpot) {
   if (s.lat == null || s.lon == null) return;
-  ctx.select({ call: s.call, lat: s.lat, lon: s.lon });
+  // DX Hunter spots are placed by country (cty.dat), not by grid.
+  ctx.select({ call: s.call, lat: s.lat, lon: s.lon, approx: "country", place: s.entity });
 }
 
 function age(ms: number): string {

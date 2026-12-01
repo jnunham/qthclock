@@ -9,18 +9,23 @@ import (
 )
 
 type QSO struct {
-	Call    string   `json:"call"`
-	Time    int64    `json:"t"` // unix ms (QSO start)
-	Band    string   `json:"b,omitempty"`
-	Mode    string   `json:"m,omitempty"`
-	RSTSent string   `json:"sent,omitempty"`
-	RSTRcvd string   `json:"rcvd,omitempty"`
-	Grid    string   `json:"grid,omitempty"`
-	Name    string   `json:"name,omitempty"`
-	Country string   `json:"country,omitempty"`
-	Source  string   `json:"src"`
-	Lat     *float64 `json:"lat,omitempty"` // from the grid, or the callsign's country
-	Lon     *float64 `json:"lon,omitempty"`
+	Call    string `json:"call"`
+	Time    int64  `json:"t"` // unix ms (QSO start)
+	Band    string `json:"b,omitempty"`
+	Mode    string `json:"m,omitempty"`
+	RSTSent string `json:"sent,omitempty"`
+	RSTRcvd string `json:"rcvd,omitempty"`
+	Grid    string `json:"grid,omitempty"`
+	// Loc says where Lat/Lon came from: "spot" (the grid this station
+	// reported when it spotted me, the source of truth; see SpotGrid),
+	// "grid" (the grid in the log), or "" for unknown: no position at all.
+	Loc      string   `json:"loc,omitempty"`
+	SpotGrid string   `json:"spotGrid,omitempty"`
+	Name     string   `json:"name,omitempty"`
+	Country  string   `json:"country,omitempty"`
+	Source   string   `json:"src"`
+	Lat      *float64 `json:"lat,omitempty"` // see Loc
+	Lon      *float64 `json:"lon,omitempty"`
 }
 
 // Recent holds the last few QSOs, newest first, merging duplicates between
@@ -41,9 +46,6 @@ func (r *Recent) Add(qs ...QSO) {
 	r.mu.Lock()
 	for _, q := range qs {
 		q.Call = strings.ToUpper(q.Call)
-		if r.Locate != nil && q.Lat == nil {
-			r.Locate(&q)
-		}
 		q.Band = strings.ToLower(q.Band)
 		merged := false
 		for i, e := range r.list {
@@ -62,6 +64,8 @@ func (r *Recent) Add(qs ...QSO) {
 			r.list = append(r.list, q)
 		}
 	}
+	// Place each QSO from what the merged record and the latest spots know.
+	r.locateAll()
 	sort.Slice(r.list, func(i, j int) bool { return r.list[i].Time > r.list[j].Time })
 	if len(r.list) > r.max {
 		r.list = r.list[:r.max]
@@ -98,4 +102,31 @@ func abs(v int64) int64 {
 		return -v
 	}
 	return v
+}
+
+func (r *Recent) locateAll() bool {
+	if r.Locate == nil {
+		return false
+	}
+	changed := false
+	for i := range r.list {
+		before := r.list[i]
+		r.Locate(&r.list[i])
+		if before.Loc != r.list[i].Loc || before.SpotGrid != r.list[i].SpotGrid {
+			changed = true
+		}
+	}
+	return changed
+}
+
+// Refresh re-places the QSOs (e.g. a partner has since spotted me) and
+// publishes the list if anything moved.
+func (r *Recent) Refresh() {
+	r.mu.Lock()
+	changed := r.locateAll()
+	out := append([]QSO(nil), r.list...)
+	r.mu.Unlock()
+	if changed && r.Publish != nil {
+		r.Publish(out)
+	}
 }

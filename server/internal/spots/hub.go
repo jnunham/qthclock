@@ -23,6 +23,10 @@ type Hub struct {
 	subs      map[chan Event]struct{}
 	nextID    atomic.Uint64
 	lastState map[string]json.RawMessage // latest value of each "state" event (solar, status)
+	// heardBy remembers, for 24 h, the grid each station reported when it
+	// spotted me (PSK Reporter / RBN). It's the source of truth for where a
+	// QSO partner is: their own software's locator, not a database guess.
+	heardBy map[string]heard
 
 	// Counters for /api/health.
 	Received atomic.Uint64
@@ -44,6 +48,7 @@ func NewHub(maxKeep int, maxAge time.Duration) *Hub {
 		dedupWin:  90 * time.Second,
 		subs:      map[chan Event]struct{}{},
 		lastState: map[string]json.RawMessage{},
+		heardBy:   map[string]heard{},
 	}
 	go h.loop()
 	return h
@@ -67,6 +72,12 @@ func (h *Hub) Publish(s Spot) {
 		return
 	}
 	h.seen[key] = s.Time
+	if s.Rel == "me" && len(s.DEGrid) >= 4 {
+		call := strings.ToUpper(s.DE)
+		if prev, ok := h.heardBy[call]; !ok || s.Time >= prev.at {
+			h.heardBy[call] = heard{grid: s.DEGrid, at: s.Time}
+		}
+	}
 	s.ID = h.nextID.Add(1)
 	h.history = append(h.history, s)
 	if len(h.history) > h.maxKeep {
@@ -161,6 +172,12 @@ func (h *Hub) loop() {
 					delete(h.seen, k)
 				}
 			}
+			hcut := time.Now().Add(-heardFor).UnixMilli()
+			for k, v := range h.heardBy {
+				if v.at < hcut {
+					delete(h.heardBy, k)
+				}
+			}
 			h.mu.Unlock()
 		}
 	}
@@ -172,6 +189,7 @@ func (h *Hub) Reset() {
 	h.mu.Lock()
 	h.history = nil
 	h.pending = nil
+	h.heardBy = map[string]heard{}
 	h.seen = map[string]int64{}
 	h.mu.Unlock()
 	h.broadcast(Event{Name: "snapshot", Data: []byte("[]")})
@@ -187,4 +205,42 @@ func (h *Hub) Stats() map[string]any {
 		"received": h.Received.Load(),
 		"dropped":  h.Dropped.Load(),
 	}
+}
+
+type heard struct {
+	grid string
+	at   int64 // unix ms
+}
+
+const heardFor = 24 * time.Hour
+
+// SpotterGrid returns the grid call reported when it last spotted me in the
+// past 24 hours. A portable call (W8EDE/P) also matches its home call.
+func (h *Hub) SpotterGrid(call string) (grid string, at int64, ok bool) {
+	call = strings.ToUpper(strings.TrimSpace(call))
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if v, found := h.heardBy[call]; found {
+		return v.grid, v.at, true
+	}
+	if base := baseCall(call); base != call {
+		if v, found := h.heardBy[base]; found {
+			return v.grid, v.at, true
+		}
+	}
+	return "", 0, false
+}
+
+// baseCall strips prefixes/suffixes like "VE3/", "/P", "/2": the longest part.
+func baseCall(call string) string {
+	best := call
+	if parts := strings.Split(call, "/"); len(parts) > 1 {
+		best = ""
+		for _, p := range parts {
+			if len(p) > len(best) {
+				best = p
+			}
+		}
+	}
+	return best
 }

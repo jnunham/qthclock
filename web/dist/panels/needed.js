@@ -99,7 +99,8 @@ export class NeededPanel {
 function pick(ctx, s) {
     if (s.lat == null || s.lon == null)
         return;
-    ctx.select({ call: s.call, lat: s.lat, lon: s.lon });
+    // DX Hunter spots are placed by country (cty.dat), not by grid.
+    ctx.select({ call: s.call, lat: s.lat, lon: s.lon, approx: "country", place: s.entity });
 }
 function age(ms) {
     const m = Math.max(0, Math.floor(ms / 60000));

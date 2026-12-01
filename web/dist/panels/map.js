@@ -263,7 +263,7 @@ export class WorldMap {
             path(l.coords);
         }
         // A fine dashed line to a station you clicked.
-        if (ctx.dx?.reason === "manual" && home) {
+        if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
             c.globalAlpha = 0.85;
             c.strokeStyle = accent;
             c.lineWidth = 1.4 * f;
@@ -313,7 +313,7 @@ export class WorldMap {
         }
         // The DX station (last QSO or clicked): a small reticle with its call,
         // in the theme's accent colour.
-        if (ctx.dx) {
+        if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null) { // unknown location: not on the map
             const x = P.Xw(ctx.dx.lon), y = P.Y(ctx.dx.lat);
             const r = 5 * f;
             c.strokeStyle = accent;
@@ -327,7 +327,15 @@ export class WorldMap {
                 c.lineTo(x + dx * (r + 5 * f), y + dy * (r + 5 * f));
             }
             c.stroke();
-            label(ctx.dx.call, x + r + 7 * f, y);
+            if (ctx.dx.approx) {
+                // Only a state / country centre: a dashed ring says "somewhere around here".
+                c.setLineDash([3 * f, 3 * f]);
+                c.beginPath();
+                c.arc(x, y, r * 4.5, 0, Math.PI * 2);
+                c.stroke();
+                c.setLineDash([]);
+            }
+            label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
         }
         // Home: a small dot with a soft halo.
         if (home) {

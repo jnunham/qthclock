@@ -111,3 +111,46 @@ func TestWavelogNoNewQSOsIsNotAnError(t *testing.T) {
 		t.Fatalf("no-new-QSOs treated as error: %v ok=%v last=%d", err, ok, w.lastID)
 	}
 }
+
+// The W8EDE case: the station's own grid from a spot of me wins over the
+// log; with neither, the QSO has no position (no country-centre guess).
+func TestLocateSpotGridIsTruth(t *testing.T) {
+	var got []QSO
+	r := NewRecent(10, func(q []QSO) { got = q })
+	spotted := map[string]string{} // call -> grid they reported when spotting me
+	r.Locate = func(q *QSO) {      // same rules as main's locator
+		if g, ok := spotted[q.Call]; ok {
+			q.Loc, q.SpotGrid = "spot", g
+			return
+		}
+		q.SpotGrid = ""
+		if q.Grid != "" {
+			q.Loc = "grid"
+			return
+		}
+		q.Loc = ""
+	}
+	t0 := int64(1_796_160_000_000)
+	r.Add(QSO{Call: "w8ede", Time: t0, Band: "6M", Source: "wavelog"})
+	if got[0].Loc != "" {
+		t.Fatalf("no grid, no spot: must have no position, got %+v", got[0])
+	}
+	// He spots me afterwards: Refresh picks it up and republishes.
+	spotted["W8EDE"] = "EN81ab"
+	got = nil
+	r.Refresh()
+	if len(got) != 1 || got[0].Loc != "spot" || got[0].SpotGrid != "EN81ab" {
+		t.Fatalf("after his spot: %+v", got)
+	}
+	// Even a log grid doesn't override what his own spot says.
+	r.Add(QSO{Call: "W8EDE", Time: t0 + 60_000, Band: "6m", Grid: "EM47", Source: "wavelog"})
+	if got[0].Loc != "spot" || got[0].SpotGrid != "EN81ab" || got[0].Grid != "EM47" {
+		t.Fatalf("log grid vs spot: %+v", got[0])
+	}
+	// Refresh with nothing new: no republish.
+	got = nil
+	r.Refresh()
+	if got != nil {
+		t.Fatal("republished without a change")
+	}
+}

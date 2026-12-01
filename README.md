@@ -5,10 +5,16 @@ A shack display built around **your station**. It combines HamClock's at-a-glanc
 - **My signal:** who is hearing you right now on each band, the **average signal report** you're getting (each station's latest report, averaged per mode), and the farthest station (PSK Reporter + RBN).
 - **Band openings:** for each band and continent, is there a path from your QTH right now (last 15 minutes)? A **solid** cell with a number means that many stations on that continent actually heard *you* (PSK Reporter / RBN) — direct evidence. An **outlined** cell is a hint: skimmers or cluster spotters within about 500 miles of you heard stations there with a signal a modest station could work (CW/RTTY ≥ 15 dB, FT8 ≥ −10 dB). Raw skimmer counts aren't shown, because big skimmers hundreds of miles away hear far more than you can. Refreshed once a minute.
 - **On air:** the band and mode you're on, worked out from who's hearing you (like HamSpotter / HamAlert). No radio connection needed.
-- **QSOs:** your latest QSOs from **Wavelog**. Your last QSO partner is shown as the DX.
-- **DE / DX:** your location and your last QSO partner's (or any station you click): local time, sunrise and sunset, short- and long-path bearing and distance.
-- **Map** of the whole world (flat, HamClock-style) with the gray line. Lines run from you to each **station hearing you** (the dot is where that station is); a white circle marks the DX / your last QSO. Colour = band. The gray line is a soft gradient through twilight.
+- **DE / DX:** your location and the DX station's — any station you click (or, with Wavelog, your last QSO partner): local time, sunrise and sunset, short- and long-path bearing and distance.
+- **Map** of the whole world (flat, HamClock-style) with the gray line. Lines run from you to each **station hearing you** (the dot is where that station is); a white circle marks the DX. Colour = band. The gray line is a soft gradient through twilight.
 - **Space weather:** SFI, Kp, A index, X-ray class and hemispheric power, "currently" and "past 24 hours" geomagnetic status, NOAA's aurora oval forecast for your hemisphere, and a 24-hour Kp chart.
+
+Optional integrations, off unless you turn them on (see [Plugins](#plugins-wavelog-and-dx-hunter)):
+
+- **Wavelog:** a **QSOs** panel with your latest QSOs, and your last QSO partner shown as the DX.
+- **DX Hunter:** a **DXCC needed** panel, a NEED badge and map markers for the DXCC you still need that are on the air now.
+
+Without them QTHClock needs nothing but your callsign and grid.
 
 ![QTHClock in demo mode](docs/screenshot.png)
 
@@ -38,7 +44,7 @@ This is done by the small `updater` container in `compose.yaml`. It needs access
 
 **Logs:** `sudo docker compose logs --tail=100 qthclock`  ·  **Connection tests:** `sudo docker compose exec qthclock /app/qthclock -config /data/config.json -check-dxhunter` (or `-check-wavelog`)
 
-QTHClock only makes outgoing connections (RBN, PSK Reporter, NOAA, your Wavelog and DX Hunter), so the container uses Docker's normal networking. If Wavelog or DX Hunter run on the same machine, give their address as the machine's LAN IP, not `localhost`.
+QTHClock only makes outgoing connections (RBN, PSK Reporter, NOAA and, if you turn them on, your Wavelog and DX Hunter), so the container uses Docker's normal networking. If Wavelog or DX Hunter run on the same machine, give their address as the machine's LAN IP, not `localhost`.
 
 ## Install and run
 
@@ -54,7 +60,7 @@ source ~/.profile              # once, so this terminal can find Go
 make run
 ```
 
-On first launch QTHClock asks for your **callsign** and **grid square**: in the terminal if you started it there, otherwise on the web page. It saves them to `config.json`. To change them later, use **Settings › Station**.
+On first launch QTHClock asks for your **callsign** and **grid square** (in the terminal if you started it there, otherwise on the web page), then in the browser for spot sources, what to show and any optional plugins. To change them later, use **Settings › Station** and **Settings › Plugins**.
 
 Then open **http://localhost:8073** on the Pi, or **http://&lt;pi-address&gt;:8073** from any computer on your network. The terminal prints both addresses.
 
@@ -79,7 +85,7 @@ Press **s**, or click the gear, for layout, text size, theme and filters. Kiosk 
 QTHClock is built to run on a screen nobody touches:
 
 - **It follows you on the air.** The top bar shows the band and mode you're being spotted on (from PSK Reporter / RBN reports of your call over the last 10 minutes). The map fades the other bands, and "My signal" and "Band openings" highlight your band. To turn this off, untick Settings › On air › Follow my spots.
-- **The DX box shows your last QSO** from Wavelog (for 2 hours). A station you click on the map or in a list stays selected for 3 minutes. The farthest station hearing you is listed under "My signal".
+- **The DX box** shows a station you click on the map or in a list for 3 minutes. With the Wavelog plugin on, it otherwise shows your last QSO (for 2 hours). The farthest station hearing you is listed under "My signal".
 - **The map always spans the full width of its panel**, showing all longitudes once on any screen shape (including 34" ultrawides). On wide, short panels it shows roughly 70°N to 40°S; taller panels show more, up to pole to pole. Zoom with the **+ / − / ⌂** buttons on the map (they hide when the mouse is idle) or from **Settings › Map zoom** on your phone; zooming centres on your QTH by default. Lines and dots get thicker on bigger screens. The map is drawn from Natural Earth 1:50m (public domain): land, lakes (so the Great Lakes and Michigan show properly), country borders, and state/province lines for the US, Canada, Australia and Brazil. The layers are downloaded once on first start (about 4 MB, from Natural Earth's GitHub) and packed into `data/basemap.json`. No internet on the Pi? Copy `ne_50m_land`, `ne_50m_lakes`, `ne_50m_admin_0_boundary_lines_land` and `ne_50m_admin_1_states_provinces_lines` (`.geojson`) into a folder and start QTHClock with `QTHCLOCK_NATURAL_EARTH=/that/folder`.
 - **It's calm.** The clock ticks every second; the map and panels redraw every 5 seconds, and "Band openings" once a minute. Nothing flashes.
 - **Themes:** Dark, Ocean, Slate, Amber, Phosphor, Night (red) and Light. Each restyles the map too.
@@ -111,7 +117,7 @@ On older Pi OS (X11/LXDE), put the same command in `~/.config/lxsession/LXDE-pi/
 
 ### Plugins: Wavelog and DX Hunter
 
-Optional connections are **plugins**, switched on and set up in the browser — no file editing. Press **s** (or click ⚙) › **Plugins**, tick one, and fill in the form that opens. **Test** checks the connection before you save; **Set up…** changes it later; unticking switches it off but keeps the settings. Changes apply immediately on every screen, without a restart.
+Wavelog and DX Hunter are optional **plugins**. Both are off on a new install, and QTHClock works fully without them; their panels only appear when they're on. If you use one, switch it on and set it up in the browser — no file editing. Press **s** (or click ⚙) › **Plugins**, tick one, and fill in the form that opens. **Test** checks the connection before you save; **Set up…** changes it later; unticking switches it off but keeps the settings. Changes apply immediately on every screen, without a restart.
 
 Passwords and API keys are stored on the QTHClock server (in `config.json`) and are never sent back to a browser. QTHClock has no login of its own, so anyone on your network who can open it can change these settings — keep it on your home network.
 
@@ -141,11 +147,14 @@ QTHClock is one server shared by every screen you open; browsers never contact o
 | PSK Reporter | One MQTT connection, subscribed only to spots of your call (not the global firehose) | Pushed live; reconnects back off up to 2 min |
 | Reverse Beacon Network / DX cluster | One telnet connection each | Pushed live; reconnects back off up to 2 min |
 | NOAA SWPC | Small JSON/text files with conditional requests (ETag / If-Modified-Since, so unchanged files cost a 304 with no body) and an identifying User-Agent | Solar flux hourly; Kp 3-hour table every 30 min; Kp now, X-ray and hemispheric power every 10 min; aurora image every 15 min. Errors back off up to an hour |
-| Wavelog (your server) | v2: newest 10 QSOs; classic key: full export once, then only new QSOs | Every minute; errors back off up to 10 min |
+| Wavelog (your server, only if the plugin is on) | v2: newest 10 QSOs; classic key: full export once, then only new QSOs | Every minute; errors back off up to 10 min |
+| DX Hunter (your server, only if the plugin is on) | Its dashboard: needed DXCC on the air and your totals | Every 15 seconds; errors back off up to 5 min |
 | country-files.com (cty.dat) | One download | Weekly |
 | Natural Earth on GitHub (map layers) | Four files, one time | Once |
 
 ## Config highlights
+
+Everything here is set from the browser (setup, Settings › Station and Settings › Plugins) and saved by the server to `config.json`. You only need these keys for things the browser doesn't offer.
 
 | Key | Meaning |
 |---|---|
@@ -153,8 +162,8 @@ QTHClock is one server shared by every screen you open; browsers never contact o
 | `nearKm` | The server keeps RBN/cluster spots whose spotter is within this distance of you (default 1500 km); "Band openings" then uses only spotters within about 500 miles. |
 | `pskreporter.topics` | MQTT topics; `{CALL}` becomes your callsign. Default: who hears you. |
 | `rbn.addrs` | `telnet.reversebeacon.net:7000` is CW/RTTY skimmers, `:7001` is FT8/FT4. Both are on by default; drop one if you never use those modes. |
-| `wavelog` | Your Wavelog logbook (see above). |
-| `cluster` | Any DXSpider/AR-Cluster telnet node. |
+| `cluster` | Any DXSpider/AR-Cluster telnet node (off by default). |
+| `wavelog`, `dxhunter` | The optional plugins (off by default; set up under Settings › Plugins). |
 
 ## How it works
 
@@ -162,10 +171,11 @@ QTHClock is one server shared by every screen you open; browsers never contact o
  PSK Reporter MQTT ─┐
  RBN telnet ────────┤    Go server                               browser(s)
  DX cluster telnet ─┼─► normalise → locate → RELEVANCE → dedupe ─► SSE /api/stream
- Wavelog (1 min) ───┘                 │ "me"   someone heard me
+ Wavelog* (1 min) ──┘                 │ "me"   someone heard me
  NOAA SWPC (10 min) ───────────────►  │
                                       │ "near" spotter within nearKm of my QTH
                                       └ anything else is dropped
+ * optional plugins: Wavelog (QSOs), DX Hunter (DXCC needed, polled every 15 s)
 ```
 
 - Every feed is a push stream, so nothing is polled. Spots reach the screen in batches four times a second.
@@ -197,7 +207,6 @@ To add a panel: write a class with `el` and `update(ctx)`, add it to `sideItems`
 
 - Azimuthal (great-circle) map centered on your QTH
 - Band predictions (VOACAP) from your QTH to the selected DX and to each continent
-- Flag new countries / band-slots using Wavelog's lookup API
 - Radio band/mode from flrig / Hamlib (rigctld) as an alternative to "on air" from spots
 - Rotator control from the DX bearing
 - Satellite passes, NCDXF beacons, contest and DXpedition calendars

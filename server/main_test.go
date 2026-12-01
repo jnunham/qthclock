@@ -1,6 +1,7 @@
 package main
 
 import (
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
@@ -45,5 +46,61 @@ func TestStaticVersioning(t *testing.T) {
 	s.ServeHTTP(rec, httptest.NewRequest("GET", "/v/42/dist/main.js", nil))
 	if rec.Code != 200 || rec.Body.String() != "console.log(1)" || !strings.Contains(rec.Header().Get("Cache-Control"), "immutable") {
 		t.Fatalf("versioned: %d %q %v", rec.Code, rec.Body.String(), rec.Header())
+	}
+}
+
+func TestApplyPlugin(t *testing.T) {
+	c := defaultConfig()
+	if _, err := applyPlugin(c, "dxhunter", pluginForm{Enabled: true, URL: "ftp://x"}); err == nil {
+		t.Error("bad scheme accepted")
+	}
+	if _, err := applyPlugin(c, "dxhunter", pluginForm{Enabled: true, URL: "https://h:8096"}); err == nil {
+		t.Error("enabled without password accepted")
+	}
+	c, err := applyPlugin(c, "dxhunter", pluginForm{Enabled: true, URL: "https://h:8096/", Username: "op", Secret: "pw"})
+	if err != nil || c.DXHunter.URL != "https://h:8096" || c.DXHunter.Password != "pw" || c.DXHunter.Username != "op" {
+		t.Fatalf("save: %v %+v", err, c.DXHunter)
+	}
+	// A blank secret keeps the stored one; a new address needs it again.
+	c2, err := applyPlugin(c, "dxhunter", pluginForm{Enabled: false, URL: "https://h:8096"})
+	if err != nil || c2.DXHunter.Password != "pw" || c2.DXHunter.Enabled {
+		t.Fatalf("keep secret: %v %+v", err, c2.DXHunter)
+	}
+	if _, err := applyPlugin(c, "dxhunter", pluginForm{Enabled: true, URL: "https://other:8096"}); err == nil {
+		t.Error("stored password reused for a new address")
+	}
+	if _, err := applyPlugin(c, "wavelog", pluginForm{Enabled: true, URL: "http://wl", Secret: "classic"}); err == nil {
+		t.Error("classic key without station id accepted")
+	}
+	if _, err := applyPlugin(c, "wavelog", pluginForm{Enabled: true, URL: "http://wl", Secret: "wl2_x"}); err != nil {
+		t.Errorf("v2 token rejected: %v", err)
+	}
+}
+
+func TestPluginAPIHidesSecrets(t *testing.T) {
+	dir := t.TempDir()
+	st := &station{cfg: defaultConfig(), path: filepath.Join(dir, "config.json")}
+	mux := http.NewServeMux()
+	st.pluginRoutes(mux)
+	put := httptest.NewRequest("PUT", "/api/plugins/dxhunter",
+		strings.NewReader(`{"enabled":false,"url":"https://h:8096","username":"op","secret":"top-secret"}`))
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, put)
+	if rec.Code != 200 || strings.Contains(rec.Body.String(), "top-secret") || !strings.Contains(rec.Body.String(), `"hasSecret":true`) {
+		t.Fatalf("PUT: %d %s", rec.Code, rec.Body)
+	}
+	saved, _ := os.ReadFile(st.path)
+	if !strings.Contains(string(saved), "top-secret") {
+		t.Fatal("password not saved to config.json")
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/plugins", nil))
+	if strings.Contains(rec.Body.String(), "top-secret") {
+		t.Fatal("GET leaked the password")
+	}
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("PUT", "/api/plugins/nope", strings.NewReader(`{}`)))
+	if rec.Code != 404 {
+		t.Fatalf("unknown plugin: %d", rec.Code)
 	}
 }

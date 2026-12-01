@@ -70,7 +70,7 @@ async function main() {
     const topbar = new TopBar(document.getElementById("topbar"), cfg, get);
     const map = new WorldMap(document.getElementById("map"), cfg, get);
     const dedx = new DeDx(cfg);
-    const mySignal = new BandSummary("me", "My signal · who hears me", cfg.callsign ? "Nobody has reported you yet. Call CQ on FT8, or check RBN for CW." : 'Set "callsign" in config.json.');
+    const mySignal = new BandSummary("me", "My signal · who hears me", cfg.callsign ? "Nobody has reported you yet. Call CQ on FT8, or check RBN for CW." : 'Set your callsign in Settings (⚙ › Station).');
     const openings = new Openings(cfg);
     const space = new SpaceWeather();
     const qsoPanel = new QSOPanel(cfg);
@@ -133,10 +133,19 @@ async function main() {
         },
         wavelog: (w) => {
             wavelog = w;
+            cfg.wavelog = !w.off;
             tick(true);
         },
         dxhunter: (d) => {
             dxhunter = d;
+            // Plugins are switched on/off from the UI: show or hide the panel live.
+            const on = !d.off;
+            if (on !== !!cfg.dxhunter) {
+                cfg.dxhunter = on;
+                if (legendNeed)
+                    legendNeed.hidden = !on;
+                applyLayout();
+            }
             tick(true);
         },
         settings: (s) => {

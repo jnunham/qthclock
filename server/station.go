@@ -33,6 +33,10 @@ type station struct {
 	loc      sources.Locator
 	parent   context.Context
 	cancel   context.CancelFunc
+	// Plugins (Wavelog, DX Hunter) run under their own context so turning
+	// one on or off in the UI doesn't drop the RBN / PSK Reporter connections.
+	feedCtx       context.Context
+	pluginsCancel context.CancelFunc
 }
 
 func (s *station) config() Config {
@@ -90,6 +94,7 @@ func (s *station) start() {
 	}
 	ctx, cancel := context.WithCancel(s.parent)
 	s.cancel = cancel
+	s.feedCtx = ctx
 	cfg := s.cfg
 	hub, loc, recent := s.hub, s.loc, s.recent
 
@@ -118,7 +123,7 @@ func (s *station) start() {
 		go (&sources.Demo{Call: rel.Call, Grid: cfg.Grid, Pub: pub, Rate: cfg.Demo.Rate,
 			OnLogged: func(q logbook.QSO) { recent.Add(q) }}).Run(ctx)
 		if cfg.DXHunter.Enabled && cfg.DXHunter.URL != "" {
-			s.startDXHunter(ctx, cfg)
+
 		} else {
 			hub.SetState("dxhunter", dxhunter.Demo(s.newDXHunter(cfg).Locate))
 		}
@@ -128,7 +133,7 @@ func (s *station) start() {
 		log.Printf("waiting for setup: open the web page to enter your callsign and grid square")
 		return
 	}
-	s.startDXHunter(ctx, cfg)
+
 	if cfg.PSKReporter.Enabled {
 		go (&sources.PSKReporter{Addr: cfg.PSKReporter.Addr, Topics: cfg.PSKReporter.Topics,
 			Call: cfg.Callsign, Pub: pub, Locator: loc}).Run(ctx)
@@ -141,18 +146,7 @@ func (s *station) start() {
 	if cfg.Cluster.Enabled {
 		go (&sources.Telnet{Name: "cluster", Addr: cfg.Cluster.Addr, Call: cfg.Callsign, Pub: pub, Locator: loc}).Run(ctx)
 	}
-	wlStatus := func(ok bool, msg string) {
-		hub.SetState("wavelog", map[string]any{"ok": ok, "error": msg, "at": time.Now().UnixMilli()})
-	}
-	switch {
-	case !cfg.Wavelog.Enabled:
-		wlStatus(false, "")
-	case cfg.Wavelog.URL == "" || cfg.Wavelog.APIKey == "":
-		log.Printf("wavelog: set \"url\" and \"apiKey\" in config to show your recent QSOs")
-		wlStatus(false, `Wavelog is enabled but "url" or "apiKey" is empty in config.json`)
-	default:
-		go newWavelog(cfg, recent.Add, wlStatus).Run(ctx)
-	}
+	s.startPlugins(ctx, cfg)
 }
 
 // stdinIsTerminal is true when someone is typing at a terminal (not when run
@@ -298,18 +292,36 @@ func (s *station) newDXHunter(cfg Config) *dxhunter.Poller {
 		}}
 }
 
-// startDXHunter polls DX Hunter for needed DXCC (SSE state "dxhunter").
-func (s *station) startDXHunter(ctx context.Context, cfg Config) {
+// startPlugins (re)starts Wavelog and DX Hunter. Called with s.mu held.
+func (s *station) startPlugins(feedCtx context.Context, cfg Config) {
+	if s.pluginsCancel != nil {
+		s.pluginsCancel()
+	}
+	ctx, cancel := context.WithCancel(feedCtx)
+	s.pluginsCancel = cancel
+	hub := s.hub
+
+	wlStatus := func(ok bool, msg string) {
+		hub.SetState("wavelog", map[string]any{"ok": ok, "error": msg, "at": time.Now().UnixMilli(), "off": !cfg.Wavelog.Enabled})
+	}
+	switch {
+	case !cfg.Wavelog.Enabled:
+		wlStatus(false, "")
+	case cfg.Wavelog.URL == "" || cfg.Wavelog.APIKey == "":
+		wlStatus(false, "Wavelog is on but not set up: open Settings › Plugins › Wavelog")
+	default:
+		go newWavelog(cfg, s.recent.Add, wlStatus).Run(ctx)
+	}
+
 	switch {
 	case !cfg.DXHunter.Enabled:
-		s.hub.SetState("dxhunter", map[string]any{"ok": false, "off": true})
+		hub.SetState("dxhunter", map[string]any{"ok": false, "off": true})
 	case cfg.DXHunter.URL == "" || cfg.DXHunter.Password == "":
-		log.Printf(`dxhunter: set "url" and "password" in the dxhunter section of config.json`)
-		s.hub.SetState("dxhunter", map[string]any{"ok": false,
-			"error": `DX Hunter is enabled but "url" or "password" is empty in config.json`})
+		hub.SetState("dxhunter", map[string]any{"ok": false,
+			"error": "DX Hunter is on but not set up: open Settings › Plugins › DX Hunter"})
 	default:
 		p := s.newDXHunter(cfg)
-		p.Publish = func(st dxhunter.State) { s.hub.SetState("dxhunter", st) }
+		p.Publish = func(st dxhunter.State) { hub.SetState("dxhunter", st) }
 		go p.Run(ctx)
 	}
 }
@@ -317,7 +329,7 @@ func (s *station) startDXHunter(ctx context.Context, cfg Config) {
 // checkDXHunter fetches DX Hunter once and prints the result (qthclock -check-dxhunter).
 func checkDXHunter(cfg Config) int {
 	if cfg.DXHunter.URL == "" || cfg.DXHunter.Password == "" {
-		fmt.Println(`Set "url", "username" and "password" in the "dxhunter" section of config.json first.`)
+		fmt.Println(`Set up DX Hunter first: Settings › Plugins › DX Hunter in the browser.`)
 		return 1
 	}
 	fmt.Printf("Checking DX Hunter at %s as %q...\n", cfg.DXHunter.URL, cfg.DXHunter.Username)
@@ -334,7 +346,7 @@ func checkDXHunter(cfg Config) int {
 		fmt.Printf("  %-10s %-24s %-4s %-4s %9.1f kHz via %s\n", sp.Call, sp.Entity, sp.Band, sp.Mode, sp.KHz, sp.Src)
 	}
 	if !cfg.DXHunter.Enabled {
-		fmt.Println(`Note: "enabled" is false in the dxhunter section, so the display won't use it yet.`)
+		fmt.Println(`Note: the DX Hunter plugin is switched off, so the display won't use it yet.`)
 	}
 	return 0
 }

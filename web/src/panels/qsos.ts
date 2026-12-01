@@ -16,11 +16,11 @@ export class QSOPanel implements Panel {
 
   update(ctx: UpdateContext): void {
     const wl = ctx.wavelog;
-    const wlError = wl && !wl.ok && wl.error ? `<div class="wlerror" title="Run ./qthclock -check-wavelog on the Pi for details">Wavelog: ${esc(wl.error)}</div>` : "";
+    const wlError = wl && !wl.ok && wl.error ? `<div class="wlerror" title="Settings › Plugins › Wavelog › Test shows details">Wavelog: ${esc(wl.error)}</div>` : "";
     if (!ctx.qsos.length) {
       this.list.innerHTML = wlError + `<div class="muted hint">${this.cfg.wavelog
         ? wl?.ok ? "No QSOs in Wavelog yet." : wlError ? "" : "Connecting to Wavelog…"
-        : "Add your Wavelog URL and API key in config.json to show your latest QSOs here."}</div>`;
+        : "Turn on the Wavelog plugin in Settings (⚙ › Plugins) to show your latest QSOs here."}</div>`;
       return;
     }
     this.list.innerHTML = `<table><tbody>${ctx.qsos.slice(0, 6).map((q) => `

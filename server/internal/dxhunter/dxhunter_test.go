@@ -44,7 +44,7 @@ func TestFetchDashboard(t *testing.T) {
 		t.Fatalf("want auth error, got %v", err)
 	}
 	p3 := &Poller{URL: srv.URL, Username: "op", Password: "secret-pass"}
-	if _, err := p3.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "skipTLSVerify") {
+	if _, err := p3.Fetch(context.Background()); err == nil || !strings.Contains(err.Error(), "self-signed") {
 		t.Fatalf("want self-signed hint, got %v", err)
 	}
 }

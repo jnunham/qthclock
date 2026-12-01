@@ -347,3 +347,17 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .needed-badge .ncall { font-weight: 700; color: var(--fair); letter-spacing: 0.03em; }
 #legend .dia-need { display: inline-block; width: 0.5rem; height: 0.5rem; background: var(--fair); transform: rotate(45deg); margin-right: 0.3rem; }
 .needed-badge .band { color: var(--c); font-weight: 700; }
+
+/* Plugins (settings drawer + setup dialog) */
+#drawer .plugin { display: flex; align-items: center; gap: 0.6rem; padding: 0.25rem 0; }
+#drawer .plugin .check { flex: 1; }
+#drawer .plugin button { background: var(--panel-2); color: var(--text); border: 1px solid var(--line); border-radius: 0.4rem; padding: 0.2rem 0.6rem; cursor: pointer; }
+#drawer .small, .plugin-card .small { font-size: 0.8rem; }
+#drawer .error { color: var(--poor); }
+.plugin-card .inline-check { flex-direction: row; align-items: flex-start; gap: 0.5rem; font-weight: 400; }
+.plugin-card .inline-check input { width: auto; margin-top: 0.2rem; }
+.plugin-card .result { font-size: 0.9rem; line-height: 1.4; }
+.plugin-card .result.ok { color: var(--good); }
+.plugin-card .result.error { color: var(--poor); }
+.plugin-card .actions .spacer { flex: 1; }
+.plugin-card input { letter-spacing: 0; font-size: 1.05rem; }

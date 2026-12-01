@@ -6,7 +6,7 @@ export interface StreamHandlers {
   solar(s: Solar): void;
   qsos(q: QSO[]): void;
   settings(s: unknown): void;
-  wavelog(w: { ok: boolean; error: string; at: number }): void;
+  wavelog(w: { ok: boolean; error: string; at: number; off?: boolean }): void;
   dxhunter(d: DXHunterState): void;
   status(connected: boolean): void;
 }

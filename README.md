@@ -7,7 +7,7 @@ A shack display built around **your station**. It combines HamClock's at-a-glanc
 - **On air:** the band and mode you're on, worked out from who's hearing you (like HamSpotter / HamAlert). No radio connection needed.
 - **DE / DX:** your location and the DX station's — any station you click (or, with Wavelog, your last QSO partner): local time, sunrise and sunset, short- and long-path bearing and distance.
 - **Map** of the whole world (flat, HamClock-style) with the gray line. Lines run from you to each **station hearing you** (the dot is where that station is); a white circle marks the DX. Colour = band. The gray line is a soft gradient through twilight.
-- **Space weather:** SFI, Kp, A index, X-ray class and hemispheric power, "currently" and "past 24 hours" geomagnetic status, NOAA's aurora oval forecast for your hemisphere, and a 24-hour Kp chart.
+- **Solar conditions** (after [K4MJV's propagation page](https://k4mjv.com/propagation.html)): SFI, sunspot number, Kp with Quiet/Unsettled/Storm, A index, solar wind speed, IMF Bt and Bz (north/south), and X-ray class, each with how old it is; **the ionosphere near you** — MUF(3000), foF2, sporadic-E and F2 height from the nearest ionosonde reporting in the last hour (KC2G / GIRO); NOAA's **R / S / G scales** now and the 3-day outlook; the aurora oval with hemispheric power; and Kp for the last 24 hours plus NOAA's 3-day forecast. On a small panel it keeps the numbers and drops the charts first.
 
 Optional integrations, off unless you turn them on (see [Plugins](#plugins-wavelog-and-dx-hunter)):
 
@@ -149,6 +149,8 @@ QTHClock is one server shared by every screen you open; browsers never contact o
 | NOAA SWPC | Small JSON/text files with conditional requests (ETag / If-Modified-Since, so unchanged files cost a 304 with no body) and an identifying User-Agent | Solar flux hourly; Kp 3-hour table every 30 min; Kp now, X-ray and hemispheric power every 10 min; aurora image every 15 min. Errors back off up to an hour |
 | Wavelog (your server, only if the plugin is on) | v2: newest 10 QSOs; classic key: full export once, then only new QSOs | Every minute; errors back off up to 10 min |
 | DX Hunter (your server, only if the plugin is on) | Its dashboard: needed DXCC on the air and your totals | Every 15 seconds; errors back off up to 5 min |
+| NOAA SWPC, extra feeds | Solar wind speed and Bt/Bz (1-minute summaries), 3-day Kp forecast, R/S/G scales, daily sunspot number | Wind and IMF every 5 min; scales 30 min; Kp forecast hourly; sunspots every 6 h |
+| KC2G ionosonde summary (GIRO data) | One file listing every station's latest reading; QTHClock picks the nearest one under an hour old with confidence ≥ 60 | Every 10 min; errors back off up to an hour |
 | country-files.com (cty.dat) | One download | Weekly |
 | Natural Earth on GitHub (map layers) | Four files, one time | Once |
 

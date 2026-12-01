@@ -104,3 +104,51 @@ func TestPluginAPIHidesSecrets(t *testing.T) {
 		t.Fatalf("unknown plugin: %d", rec.Code)
 	}
 }
+
+func TestUpdateRelay(t *testing.T) {
+	var gotAuth string
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotAuth = r.Header.Get("Authorization")
+		w.Header().Set("Content-Type", "application/json")
+		w.Write([]byte(`{"behind":2,"state":"idle"}`))
+	}))
+	defer up.Close()
+	tok := filepath.Join(t.TempDir(), "token")
+	os.WriteFile(tok, []byte("abc\n"), 0o600)
+
+	mux := http.NewServeMux()
+	(&updateRelay{url: up.URL, tokenFile: tok, client: http.DefaultClient}).routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/update/status", nil))
+	if rec.Code != 200 || !strings.Contains(rec.Body.String(), `"behind":2`) || gotAuth != "Bearer abc" {
+		t.Fatalf("relay: %d %s auth=%q", rec.Code, rec.Body, gotAuth)
+	}
+	// Not running in Docker with the updater: report unavailable, never fail.
+	mux = http.NewServeMux()
+	(&updateRelay{}).routes(mux)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/api/update/status", nil))
+	if !strings.Contains(rec.Body.String(), "unavailable") {
+		t.Fatalf("no updater: %s", rec.Body)
+	}
+}
+
+func TestApplyFeeds(t *testing.T) {
+	c := defaultConfig()
+	if err := applyFeeds(&c, &feedForm{Cluster: true, ClusterAddr: "nohost", NearKm: 1000}); err == nil {
+		t.Error("bad cluster address accepted")
+	}
+	if err := applyFeeds(&c, &feedForm{NearKm: 10}); err == nil {
+		t.Error("tiny distance accepted")
+	}
+	if err := applyFeeds(&c, &feedForm{PSKReporter: true, Cluster: true, ClusterAddr: " dx.example:7300 ", NearKm: 800}); err != nil {
+		t.Fatal(err)
+	}
+	if c.RBN.Enabled || !c.Cluster.Enabled || c.Cluster.Addr != "dx.example:7300" || c.NearKm != 800 {
+		t.Fatalf("applied: %+v", c.feeds())
+	}
+	before := c
+	if err := applyFeeds(&c, nil); err != nil || c.feeds() != before.feeds() {
+		t.Fatal("nil feeds changed something")
+	}
+}

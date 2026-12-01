@@ -111,6 +111,7 @@ func loadConfig(path string) (Config, error) {
 	b, err := os.ReadFile(path)
 	if err != nil {
 		if os.IsNotExist(err) {
+			envOverrides(&c)
 			return c, nil
 		}
 		return c, err
@@ -119,5 +120,20 @@ func loadConfig(path string) (Config, error) {
 		return c, err
 	}
 	c.Callsign = strings.ToUpper(strings.TrimSpace(c.Callsign))
+	envOverrides(&c)
 	return c, nil
+}
+
+// envOverrides lets the Docker image fix where things live, whatever a
+// config.json copied from a Pi says.
+func envOverrides(c *Config) {
+	if v := os.Getenv("QTHCLOCK_DATA_DIR"); v != "" {
+		c.DataDir = v
+	}
+	if v := os.Getenv("QTHCLOCK_WEB_DIR"); v != "" {
+		c.WebDir = v
+	}
+	if v := os.Getenv("QTHCLOCK_LISTEN"); v != "" {
+		c.Listen = v
+	}
 }

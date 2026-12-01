@@ -361,3 +361,41 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .plugin-card .result.error { color: var(--poor); }
 .plugin-card .actions .spacer { flex: 1; }
 .plugin-card input { letter-spacing: 0; font-size: 1.05rem; }
+
+/* First-run "what do you want to see?" */
+.view-card { width: min(40rem, 94vw); max-height: 92vh; overflow-y: auto; }
+.view-card fieldset { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.6rem 0.8rem 0.8rem; margin: 0; }
+.view-card legend { font-weight: 600; padding: 0 0.3rem; }
+.view-card .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; }
+.view-card .checks label, .view-card .seg label { flex-direction: row; align-items: flex-start; gap: 0.45rem; font-weight: 500; font-size: 0.92rem; }
+.view-card .checks input, .view-card .seg input { width: auto; margin-top: 0.2rem; }
+.view-card .seg { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.view-card .checks .small { display: block; font-weight: 400; }
+.setup-card .steps { text-transform: uppercase; letter-spacing: 0.08em; }
+@media (max-width: 560px) { .view-card .checks { grid-template-columns: 1fr; } }
+
+/* In-app updates */
+.update-chip { font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0.25rem 0.7rem; border-radius: 0.4rem;
+  color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid var(--accent); }
+.update-card { width: min(36rem, 94vw); max-height: 90vh; overflow-y: auto; }
+.update-card .changes { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; }
+.update-card .changes .small { white-space: nowrap; }
+.update-card .step { color: var(--accent); }
+.update-card pre { font-size: 0.75rem; max-height: 14rem; overflow: auto; background: var(--panel-2); padding: 0.5rem; border-radius: 0.4rem; white-space: pre-wrap; }
+.update-card .actions .spacer { flex: 1; }
+.update-card button:disabled { opacity: 0.5; cursor: default; }
+
+/* Station step: spot sources */
+.setup-card fieldset { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.6rem 0.8rem 0.8rem; margin: 0; display: flex; flex-direction: column; gap: 0.6rem; }
+.setup-card legend { font-weight: 600; padding: 0 0.3rem; }
+.setup-card .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; }
+.setup-card .checks.one { grid-template-columns: 1fr; }
+.setup-card .checks > label:not(.sub) { flex-direction: row; align-items: flex-start; gap: 0.45rem; font-weight: 500; font-size: 0.92rem; }
+.setup-card .checks > label:not(.sub) > input { width: auto; margin-top: 0.2rem; }
+.setup-card .checks .small { display: block; font-weight: 400; }
+.setup-card .checks .sub { margin-left: 1.6rem; font-size: 0.9rem; }
+.setup-card .near input { width: 7rem; }
+.setup-card select { font: inherit; padding: 0.4rem 0.6rem; border-radius: 0.5rem; background: var(--panel-2); color: var(--text); border: 1px solid var(--line); }
+.setup-card { max-height: 94vh; overflow-y: auto; }
+.integrations label { padding: 0.4rem 0; }
+@media (max-width: 560px) { .setup-card .checks { grid-template-columns: 1fr; } }

@@ -1,5 +1,6 @@
 import { PRESETS, THEMES, type Preset, type Settings, type Theme } from "./settings.js";
 import type { ServerConfig } from "./types.js";
+import { onUpdateStatus, refreshUpdates, showUpdateDialog } from "./updates.js";
 import { PLUGIN_INFO, fetchPlugins, isSetUp, setEnabled, showPluginSetup, type PluginView } from "./plugins.js";
 
 /**
@@ -22,7 +23,12 @@ export function initDrawer(
       `<label class="check"><input type="checkbox" data-show="${key}" ${s.show[key] ? "checked" : ""}> ${label}</label>`;
     drawer.innerHTML = `
       <div class="drawer-head"><h2>Settings <span class="muted small">apply to every screen</span></h2><button class="close" aria-label="Close">✕</button></div>
-      <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · change…</button>
+      <button class="station">Station: <b>${cfg.callsign}</b> ${cfg.grid} · spot sources · change…</button>
+
+      <div class="updates" hidden>
+        <h3>Updates</h3>
+        <div class="plugin"><span class="uver muted small"></span><button data-update="check">Check now</button><button data-update="open" hidden>Update…</button></div>
+      </div>
 
       <h3>Plugins</h3>
       <div class="plugins"><span class="muted small">Loading…</span></div>
@@ -35,7 +41,7 @@ export function initDrawer(
       <div class="checks">
         ${checkbox("clock", "Clock")}${checkbox("space", "Space weather")}
         ${checkbox("dedx", "DE / DX")}${checkbox("mySignal", "My signal")}
-        ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs")}
+        ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs (Wavelog plugin)")}
         ${checkbox("needed", "DXCC needed (DX Hunter plugin)")}
         ${checkbox("arcs", "Lines to stations hearing me")}
         ${checkbox("grayline", "Gray line")}${checkbox("solar", "Solar numbers in top bar")}
@@ -155,6 +161,26 @@ export function initDrawer(
     await setEnabled(p, t.checked);
     void renderPlugins();
   });
+  let painting = false;
+  const paintUpdates = () => !painting && (painting = true) && onUpdateStatus((u) => {
+    const box = drawer.querySelector<HTMLElement>(".updates");
+    if (!box) return;
+    box.hidden = !!u.unavailable;
+    box.querySelector(".uver")!.textContent = u.state === "updating" ? "Updating…"
+      : `Version ${u.current ?? "?"} · ${u.behind ? `${u.behind} update${u.behind > 1 ? "s" : ""} available` : "up to date"}`;
+    box.querySelector<HTMLElement>('[data-update="open"]')!.hidden = !u.behind;
+  });
+  drawer.addEventListener("click", async (e) => {
+    const which = (e.target as HTMLElement).dataset.update;
+    if (which === "check") {
+      (e.target as HTMLButtonElement).textContent = "Checking…";
+      await refreshUpdates(true);
+      (e.target as HTMLButtonElement).textContent = "Check now";
+    } else if (which === "open") {
+      drawer.hidden = true;
+      await showUpdateDialog();
+    }
+  });
   drawer.addEventListener("click", (e) => {
     const name = (e.target as HTMLElement).dataset.pluginSetup;
     const p = plugins.find((x) => x.name === name);
@@ -165,6 +191,7 @@ export function initDrawer(
     drawer.hidden = false;
     render();
     void renderPlugins();
+    paintUpdates();
   };
   gear.addEventListener("click", () => (drawer.hidden ? open() : (drawer.hidden = true)));
 

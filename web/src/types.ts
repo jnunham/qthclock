@@ -54,6 +54,7 @@ export interface ServerConfig {
   dxhunter?: boolean;
   boot: number;
   ips?: string[];
+  feeds?: { pskreporter: boolean; rbn: boolean; cluster: boolean; clusterAddr: string; nearKm: number };
 }
 
 export interface QSO {

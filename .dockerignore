@@ -1,0 +1,7 @@
+*
+!server
+!updater
+!web/index.html
+!web/styles.css
+!web/dist
+**/*_test.go

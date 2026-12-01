@@ -1,6 +1,10 @@
 package solar
 
-import "testing"
+import (
+	"encoding/json"
+	"testing"
+	"time"
+)
 
 func TestKp3hBothFormats(t *testing.T) {
 	old := []byte(`[["time_tag","Kp","a_running","station_count"],
@@ -50,5 +54,79 @@ func TestCompleteJPEG(t *testing.T) {
 	}
 	if completeJPEG(full[:3000]) {
 		t.Fatal("truncated image accepted")
+	}
+}
+
+// Shapes below are copied from the live feeds (checked 2026-12-01).
+
+func TestSolarWindAndMag(t *testing.T) {
+	var r Report
+	if err := applyWind(&r, []byte(`[{"proton_speed": 317, "time_tag": "2026-12-01T04:32:00Z"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if err := applyMag(&r, []byte(`[{"bt": 4, "bz_gsm": -2, "time_tag": "2026-12-01T05:06:00Z"}]`)); err != nil {
+		t.Fatal(err)
+	}
+	if *r.Wind != 317 || *r.Bt != 4 || *r.Bz != -2 || r.MagAt != time.Date(2026, 12, 1, 5, 6, 0, 0, time.UTC).UnixMilli() {
+		t.Fatalf("got wind %v bt %v bz %v at %v", *r.Wind, *r.Bt, *r.Bz, r.MagAt)
+	}
+}
+
+func TestSunspotNumber(t *testing.T) {
+	var r Report
+	err := applySSN(&r, []byte(`[{"Obsdate":"1996-03-12T00:00:00","swpc_ssn":0},{"Obsdate":"2026-12-01T00:00:00","swpc_ssn":56}]`))
+	if err != nil || *r.SSN != 56 || r.SSNAt != time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC).UnixMilli() {
+		t.Fatalf("ssn: %v %+v", err, r)
+	}
+}
+
+func TestKpForecastKeepsPredictedOnly(t *testing.T) {
+	var r Report
+	err := applyKpForecast(&r, []byte(`[
+	 {"time_tag":"2026-11-24T00:00:00","kp":1.00,"observed":"observed","noaa_scale":null},
+	 {"time_tag":"2026-12-01T18:00:00","kp":1.33,"observed":"estimated","noaa_scale":null},
+	 {"time_tag":"2026-12-04T00:00:00","kp":4.67,"observed":"predicted","noaa_scale":"G1"},
+	 {"time_tag":"2026-12-03T21:00:00","kp":3.33,"observed":"predicted","noaa_scale":null}]`))
+	if err != nil || len(r.KpFc) != 2 || r.KpFc[0].Kp != 3.33 || r.KpFc[1].Kp != 4.67 {
+		t.Fatalf("forecast: %v %+v", err, r.KpFc)
+	}
+}
+
+func TestScales(t *testing.T) {
+	var r Report
+	err := applyScales(&r, []byte(`{
+	 "-1": {"DateStamp": "2026-11-30", "TimeStamp": "06:51:00", "R": {"Scale": "0", "Text": "none", "MinorProb": null, "MajorProb": null}, "S": {"Scale": "0", "Text": "none", "Prob": null}, "G": {"Scale": "0", "Text": "none"}},
+	 "0": {"DateStamp": "2026-12-01", "TimeStamp": "06:51:00", "R": {"Scale": "1", "Text": "minor", "MinorProb": null, "MajorProb": null}, "S": {"Scale": "0", "Text": "none", "Prob": null}, "G": {"Scale": "0", "Text": "none"}},
+	 "1": {"DateStamp": "2026-12-01", "TimeStamp": "06:51:00", "R": {"Scale": null, "Text": null, "MinorProb": "5", "MajorProb": "1"}, "S": {"Scale": null, "Text": null, "Prob": "1"}, "G": {"Scale": "0", "Text": "none"}}}`))
+	if err != nil || len(r.Scales) != 2 {
+		t.Fatalf("scales: %v %+v", err, r.Scales)
+	}
+	now, f := r.Scales[0], r.Scales[1]
+	if now.R.Level != 1 || now.R.Text != "minor" || *f.R.MinorPct != 5 || *f.R.MajorPct != 1 || *f.S.Prob != 1 || f.R.Text != "" {
+		t.Fatalf("scales parsed: %+v", r.Scales)
+	}
+}
+
+func TestNearestIonosonde(t *testing.T) {
+	now := time.Date(2026, 12, 1, 19, 40, 0, 0, time.UTC)
+	var rows []ionoRow
+	// Millstone Hill (lon 288.5 = 71.5W): fresh, cs 70. Austin: stale.
+	// Boa Vista: fresh but far. A nearby station with cs 40 must be skipped.
+	err := json.Unmarshal([]byte(`[
+	 {"time":"2026-03-19T22:10:05","cs":100,"mufd":28.827,"fof2":8.6,"foes":3.6,"hmf2":241.8,"station":{"name":"Austin, TX, USA","latitude":"30.4","longitude":"262.3"}},
+	 {"time":"2026-12-01T19:22:30","cs":70,"mufd":28.505,"fof2":7.725,"foes":2.45,"hmf2":221.457,"station":{"name":"Millstone Hill, MA, USA","latitude":"42.6","longitude":"288.5"}},
+	 {"time":"2026-12-01T19:35:00","cs":40,"mufd":20,"fof2":6,"foes":null,"hmf2":230,"station":{"name":"Low confidence, VA","latitude":"36.8","longitude":"283.8"}},
+	 {"time":"2026-12-01T18:47:00","cs":100,"mufd":30.15,"fof2":10.55,"foes":4.3,"hmf2":250,"station":{"name":"Boa Vista, Brazil","latitude":"2.8","longitude":"299.3"}}]`), &rows)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// From FM16vq (Chesapeake, VA): K4MJV's page picks Millstone Hill, 479 mi.
+	got := nearestIonosonde(rows, 36.6875, -76.2083, now)
+	if got == nil || got.Station != "Millstone Hill, MA, USA" || *got.MUF != 28.505 || got.Km < 760 || got.Km > 780 {
+		t.Fatalf("nearest: %+v", got)
+	}
+	// Nothing fresh enough: no ionosonde rather than a stale one.
+	if got := nearestIonosonde(rows[:1], 36.7, -76.2, now); got != nil {
+		t.Fatalf("stale station used: %+v", got)
 	}
 }

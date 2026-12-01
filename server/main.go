@@ -106,8 +106,9 @@ func main() {
 
 	// Space weather from NOAA SWPC. Each file is polled at its own pace with
 	// conditional requests; every screen shares this one copy.
-	homeLat, _, _ := geo.GridToLatLon(cfg.Grid)
-	space := solar.NewPoller(homeLat < 0)
+	homeLat, homeLon, _ := geo.GridToLatLon(cfg.Grid)
+	space := solar.NewPoller(homeLat, homeLon)
+	st.onHome = space.SetHome // a new grid moves the nearest ionosonde and aurora hemisphere
 	if cfg.Solar.Enabled {
 		if cfg.Demo.Enabled {
 			hub.SetState("solar", solar.DemoReport())

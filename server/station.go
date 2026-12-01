@@ -32,6 +32,7 @@ type station struct {
 	recent   *logbook.Recent
 	loc      sources.Locator
 	parent   context.Context
+	onHome   func(lat, lon float64) // called when the grid changes
 	cancel   context.CancelFunc
 	// Plugins (Wavelog, DX Hunter) run under their own context so turning
 	// one on or off in the UI doesn't drop the RBN / PSK Reporter connections.
@@ -125,6 +126,9 @@ func (s *station) setStation(call, grid string, feeds *feedForm) error {
 	log.Printf("station set to %s in %s; restarting feeds", call, grid)
 	if moved {
 		s.hub.Reset()
+		if la, lo, ok := geo.GridToLatLon(grid); ok && s.onHome != nil {
+			s.onHome(la, lo)
+		}
 	}
 	s.start()
 	return nil

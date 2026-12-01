@@ -26,16 +26,33 @@ export interface Spot {
   dek?: number; // for "near": how far the spotter is from you (km)
 }
 
+export interface KpPoint { t: number; kp: number }
+
+/** A NOAA space weather scale (R, S or G): level now, or forecast chances. */
+export interface NoaaScale { level: number; text?: string; prob?: number; minorPct?: number; majorPct?: number }
+
 export interface Solar {
   sfi?: number;
+  sfiAt?: number;
+  ssn?: number;      // daily sunspot number
+  ssnAt?: number;
   kp?: number;       // latest estimated Kp
   kpMax24?: number;  // highest 3-hour Kp in the last 24 h
   a?: number;        // estimated planetary A, today
+  wind?: number;     // solar wind speed, km/s
+  windAt?: number;
+  bt?: number;       // IMF total field, nT
+  bz?: number;       // IMF Bz, nT (negative = southward)
+  magAt?: number;
   hpiN?: number;     // hemispheric power, GW
   hpiS?: number;
   xray?: string;
   xrayRaw?: number;
-  kp24?: { t: number; kp: number }[];
+  xrayAt?: number;
+  kp24?: KpPoint[];
+  kpFc?: KpPoint[];  // NOAA's predicted Kp, next ~3 days
+  scales?: { date: string; r: NoaaScale; s: NoaaScale; g: NoaaScale }[]; // [0] = now
+  iono?: { station: string; km: number; at: number; cs: number; muf?: number; fof2?: number; foes?: number; hmf2?: number };
   aurora?: number;   // aurora image version
   updated: number;
 }

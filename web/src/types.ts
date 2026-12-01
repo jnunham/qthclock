@@ -52,7 +52,8 @@ export interface Solar {
   kp24?: KpPoint[];
   kpFc?: KpPoint[];  // NOAA's predicted Kp, next ~3 days
   scales?: { date: string; r: NoaaScale; s: NoaaScale; g: NoaaScale }[]; // [0] = now
-  iono?: { station: string; km: number; at: number; cs: number; muf?: number; fof2?: number; foes?: number; hmf2?: number };
+  iono?: { station: string; km: number; at: number; cs: number; ageMin?: number; muf?: number; fof2?: number; foes?: number; hmf2?: number };
+  ionoNote?: string; // why there is no ionosonde reading
   aurora?: number;   // aurora image version
   updated: number;
 }

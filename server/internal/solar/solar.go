@@ -67,32 +67,36 @@ type Ionosonde struct {
 	FoF2    *float64 `json:"fof2,omitempty"` // F2 critical frequency, MHz
 	FoEs    *float64 `json:"foes,omitempty"` // sporadic E critical frequency, MHz
 	HmF2    *float64 `json:"hmf2,omitempty"` // F2 peak height, km
+	AgeMin  int      `json:"ageMin"`         // minutes old when picked
 }
 
 type Report struct {
-	SFI      *float64   `json:"sfi,omitempty"`
-	SFIAt    int64      `json:"sfiAt,omitempty"`
-	SSN      *float64   `json:"ssn,omitempty"` // daily sunspot number
-	SSNAt    int64      `json:"ssnAt,omitempty"`
-	Wind     *float64   `json:"wind,omitempty"` // solar wind speed, km/s
-	WindAt   int64      `json:"windAt,omitempty"`
-	Bt       *float64   `json:"bt,omitempty"` // IMF total field, nT
-	Bz       *float64   `json:"bz,omitempty"` // IMF Bz (GSM), nT; negative = southward
-	MagAt    int64      `json:"magAt,omitempty"`
-	XRayAt   int64      `json:"xrayAt,omitempty"`
-	KpFc     []KpPoint  `json:"kpFc,omitempty"`   // NOAA's predicted 3-hour Kp
-	Scales   []ScaleDay `json:"scales,omitempty"` // [0] = now, then forecast days
-	Iono     *Ionosonde `json:"iono,omitempty"`
-	Kp       *float64   `json:"kp,omitempty"`      // latest estimated Kp (1-minute)
-	KpMax24  *float64   `json:"kpMax24,omitempty"` // highest 3-hour Kp in the last 24 h
-	A        *float64   `json:"a,omitempty"`       // estimated planetary A for today (UTC)
-	HPINorth *float64   `json:"hpiN,omitempty"`    // hemispheric power, GW
-	HPISouth *float64   `json:"hpiS,omitempty"`
-	XRay     string     `json:"xray,omitempty"` // e.g. "C2.4"
-	XRayRaw  *float64   `json:"xrayRaw,omitempty"`
-	Kp24     []KpPoint  `json:"kp24,omitempty"`   // last 24 h of 3-hour Kp
-	Aurora   int64      `json:"aurora,omitempty"` // when the aurora image last changed (cache-buster)
-	Updated  int64      `json:"updated"`
+	SFI    *float64   `json:"sfi,omitempty"`
+	SFIAt  int64      `json:"sfiAt,omitempty"`
+	SSN    *float64   `json:"ssn,omitempty"` // daily sunspot number
+	SSNAt  int64      `json:"ssnAt,omitempty"`
+	Wind   *float64   `json:"wind,omitempty"` // solar wind speed, km/s
+	WindAt int64      `json:"windAt,omitempty"`
+	Bt     *float64   `json:"bt,omitempty"` // IMF total field, nT
+	Bz     *float64   `json:"bz,omitempty"` // IMF Bz (GSM), nT; negative = southward
+	MagAt  int64      `json:"magAt,omitempty"`
+	XRayAt int64      `json:"xrayAt,omitempty"`
+	KpFc   []KpPoint  `json:"kpFc,omitempty"`   // NOAA's predicted 3-hour Kp
+	Scales []ScaleDay `json:"scales,omitempty"` // [0] = now, then forecast days
+	Iono   *Ionosonde `json:"iono,omitempty"`
+	// IonoNote says why there's no ionosonde reading (none nearby, or KC2G
+	// unreachable), so the screen can explain instead of going blank.
+	IonoNote string    `json:"ionoNote,omitempty"`
+	Kp       *float64  `json:"kp,omitempty"`      // latest estimated Kp (1-minute)
+	KpMax24  *float64  `json:"kpMax24,omitempty"` // highest 3-hour Kp in the last 24 h
+	A        *float64  `json:"a,omitempty"`       // estimated planetary A for today (UTC)
+	HPINorth *float64  `json:"hpiN,omitempty"`    // hemispheric power, GW
+	HPISouth *float64  `json:"hpiS,omitempty"`
+	XRay     string    `json:"xray,omitempty"` // e.g. "C2.4"
+	XRayRaw  *float64  `json:"xrayRaw,omitempty"`
+	Kp24     []KpPoint `json:"kp24,omitempty"`   // last 24 h of 3-hour Kp
+	Aurora   int64     `json:"aurora,omitempty"` // when the aurora image last changed (cache-buster)
+	Updated  int64     `json:"updated"`
 }
 
 // item is one NOAA file with its own polling interval.
@@ -107,6 +111,7 @@ type item struct {
 	modified string
 	body     []byte
 	apply    func(r *Report, body []byte) error
+	onErr    func(r *Report, err error) // optional: show a fetch failure
 }
 
 // Aurora holds the latest aurora oval image for the hemisphere you're in.
@@ -159,7 +164,10 @@ func NewPoller(lat, lon float64) *Poller {
 		{name: "kpfc", path: "products/noaa-planetary-k-index-forecast.json", every: time.Hour, apply: applyKpForecast},
 		{name: "scales", path: "products/noaa-scales.json", every: 30 * time.Minute, apply: applyScales},
 		// KC2G's ionosonde summary (GIRO data); stations report every 5-15 min.
-		{name: "iono", url: kc2gStations, every: 10 * time.Minute, apply: p.applyIono},
+		{name: "iono", url: kc2gStations, every: 10 * time.Minute, apply: p.applyIono,
+			onErr: func(r *Report, err error) {
+				r.Iono, r.IonoNote = nil, "can't reach KC2G for ionosonde data ("+err.Error()+")"
+			}},
 		// 5-minute cadence; every 10 minutes is enough for a display.
 		{name: "hpi", path: "text/aurora-nowcast-hemi-power.txt", every: 10 * time.Minute, apply: applyHPI},
 		{name: "xray", path: "json/goes/primary/xrays-6-hour.json", every: 10 * time.Minute, apply: applyXray},
@@ -215,6 +223,12 @@ func (p *Poller) Run(ctx context.Context, publish func(Report)) {
 				it.next = now.Add(wait)
 				if it.failures <= 3 || it.failures%10 == 0 {
 					log.Printf("solar: %s: %v (retrying in %s)", it.name, err, wait)
+				}
+				// Only worth publishing once real data has gone out; until
+				// then (or in demo mode) a lone error would blank the panel.
+				if it.onErr != nil && r.Updated != 0 {
+					it.onErr(&r, err)
+					changed = true
 				}
 				continue
 			}
@@ -703,12 +717,16 @@ type ionoRow struct {
 	} `json:"station"`
 }
 
-// Same rules as K4MJV's page: skip readings older than an hour or with a
-// confidence score under 60.
-const (
-	ionoMaxAge = time.Hour
-	ionoMinCS  = 60
-)
+// Which ionosonde readings to trust. A reading is only useful for your
+// area if the station is reasonably close; within that, prefer fresh,
+// confident readings (K4MJV's rule) and fall back to older or less
+// confident ones (flagged by CS and AgeMin) before giving up.
+const ionoMaxKm = 2500
+
+var ionoTiers = []struct {
+	maxAge time.Duration
+	minCS  int
+}{{time.Hour, 60}, {3 * time.Hour, 40}}
 
 func (p *Poller) applyIono(r *Report, b []byte) error {
 	var rows []ionoRow
@@ -726,34 +744,44 @@ func (p *Poller) applyIono(r *Report, b []byte) error {
 func (p *Poller) pickIono(r *Report) bool {
 	before := r.Iono
 	r.Iono = nearestIonosonde(p.stations, p.lat, p.lon, time.Now())
+	r.IonoNote = ""
+	if r.Iono == nil && p.stations != nil {
+		r.IonoNote = "no ionosonde within 2,500 km has a trustworthy reading from the last 3 hours"
+	}
 	return before != r.Iono
 }
 
 func nearestIonosonde(rows []ionoRow, lat, lon float64, now time.Time) *Ionosonde {
-	var best *Ionosonde
-	for _, x := range rows {
-		if x.CS < ionoMinCS || x.MUFD == nil {
-			continue
-		}
-		t, err := time.Parse("2006-01-02T15:04:05", x.Time)
-		if err != nil || now.Sub(t) > ionoMaxAge || t.After(now.Add(10*time.Minute)) {
-			continue
-		}
-		la, err1 := strconv.ParseFloat(x.St.Lat, 64)
-		lo, err2 := strconv.ParseFloat(x.St.Lon, 64)
-		if err1 != nil || err2 != nil {
-			continue
-		}
-		if lo > 180 {
-			lo -= 360
-		}
-		km := greatCircleKm(lat, lon, la, lo)
-		if best == nil || km < best.Km {
+	for _, tier := range ionoTiers {
+		var best *Ionosonde
+		for _, x := range rows {
+			if x.CS < tier.minCS || x.MUFD == nil {
+				continue
+			}
+			t, err := time.Parse("2006-01-02T15:04:05", x.Time)
+			if err != nil || now.Sub(t) > tier.maxAge || t.After(now.Add(10*time.Minute)) {
+				continue
+			}
+			la, err1 := strconv.ParseFloat(x.St.Lat, 64)
+			lo, err2 := strconv.ParseFloat(x.St.Lon, 64)
+			if err1 != nil || err2 != nil {
+				continue
+			}
+			if lo > 180 {
+				lo -= 360
+			}
+			km := greatCircleKm(lat, lon, la, lo)
+			if km > ionoMaxKm || (best != nil && km >= best.Km) {
+				continue
+			}
 			best = &Ionosonde{Station: x.St.Name, Km: math.Round(km), At: t.UnixMilli(), CS: x.CS,
-				MUF: x.MUFD, FoF2: x.FoF2, FoEs: x.FoEs, HmF2: x.HmF2}
+				AgeMin: int(now.Sub(t).Minutes()), MUF: x.MUFD, FoF2: x.FoF2, FoEs: x.FoEs, HmF2: x.HmF2}
+		}
+		if best != nil {
+			return best
 		}
 	}
-	return best
+	return nil
 }
 
 func greatCircleKm(lat1, lon1, lat2, lon2 float64) float64 {

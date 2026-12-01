@@ -74,7 +74,7 @@ async function main() {
     const dedx = new DeDx(cfg);
     const mySignal = new BandSummary("me", "My signal · who hears me", cfg.callsign ? "Nobody has reported you yet. Call CQ on FT8, or check RBN for CW." : 'Set your callsign in Settings (⚙ › Station).');
     const openings = new Openings(cfg);
-    const space = new SpaceWeather();
+    const space = new SpaceWeather(cfg);
     const qsoPanel = new QSOPanel(cfg);
     const needed = new NeededPanel(cfg);
     const legendNeed = document.querySelector("#legend .leg-need");

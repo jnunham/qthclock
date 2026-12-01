@@ -1,4 +1,5 @@
 import { km } from "../astro.js";
+import { assess } from "../conditions.js";
 /** Geomagnetic status words, from Kp. */
 export function kpStatus(kp) {
     if (kp >= 9)
@@ -17,7 +18,6 @@ export function kpStatus(kp) {
         return { text: "Unsettled", level: "fair" };
     return { text: "Quiet", level: "good" };
 }
-const lvl = (v, good, fair) => v == null ? "" : good(v) ? "good" : fair(v) ? "fair" : "poor";
 /** "now", "12m", "3h", "2d": how old a reading is. */
 function ago(at, now) {
     if (!at)
@@ -27,94 +27,72 @@ function ago(at, now) {
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /**
- * Solar and propagation conditions, after K4MJV's propagation page:
- * current conditions (SFI, sunspots, Kp, A, solar wind, Bt, Bz, X-ray), the
- * nearest ionosonde's MUF / foF2 / sporadic-E / F2 height, NOAA's R/S/G
- * scales with the 3-day outlook, the aurora oval, and Kp for the last 24 h
- * plus NOAA's 3-day forecast.
+ * Band conditions: a plain-language verdict on what space weather is doing to
+ * HF right now (upper bands, geomagnetic storms, flare blackouts, polar
+ * absorption, sporadic E, 3-day outlook), with the raw numbers tucked into
+ * one small line and the aurora / Kp charts shown only when there's room.
  */
 export class SpaceWeather {
+    cfg;
     el;
     parts;
     last = {};
     auroraVersion = 0;
-    constructor() {
+    constructor(cfg) {
+        this.cfg = cfg;
         this.el = document.createElement("section");
         this.el.className = "panel space";
         // Built once; updates only touch the parts that changed, so the aurora
         // image is never torn down and redrawn.
         this.el.innerHTML = `
-      <h2>Solar conditions</h2>
-      <div class="sw-stats"></div>
-      <div class="sw-iono"></div>
-      <div class="sw-scales"></div>
+      <h2>Band conditions</h2>
+      <div class="sw-verdict"></div>
+      <div class="sw-rows"></div>
+      <div class="sw-nums muted"></div>
       <div class="sw-charts">
         <figure class="sw-aurora">
           <div class="muted hint sw-wait">Aurora forecast loading…</div>
           <img alt="NOAA aurora oval forecast" hidden>
           <figcaption class="sw-cap">Auroral oval forecast</figcaption>
         </figure>
-        <figure class="sw-kp"><div class="sw-kpchart"></div><figcaption>Kp: last 24 h · NOAA forecast</figcaption></figure>
+        <figure class="sw-kp"><div class="sw-kpchart"></div><figcaption>Geomagnetic activity: last 24 h · forecast</figcaption></figure>
       </div>`;
         const q = (sel) => this.el.querySelector(sel);
         this.parts = {
-            stats: q(".sw-stats"), iono: q(".sw-iono"), scales: q(".sw-scales"), kp: q(".sw-kpchart"),
+            verdict: q(".sw-verdict"), rows: q(".sw-rows"), nums: q(".sw-nums"), kp: q(".sw-kpchart"),
             cap: q(".sw-cap"), img: q(".sw-aurora img"), wait: q(".sw-wait"),
         };
     }
     update(ctx) {
         const s = ctx.solar;
         if (!s || !s.updated) {
-            this.set("stats", `<div class="muted hint">Waiting for NOAA space weather data…</div>`);
+            this.set("verdict", `<div class="muted hint">Waiting for NOAA space weather data…</div>`);
+            this.set("rows", "");
+            this.set("nums", "");
             return;
         }
         const now = ctx.now;
         const f = (v, d = 0) => (v == null ? "—" : v.toFixed(d));
-        const tile = (label, value, level, sub, title) => `<div class="sw-stat ${level}" title="${title}"><div class="label">${label}</div><div class="value">${value}</div><div class="sub">${sub}</div></div>`;
-        const kpNow = s.kp != null ? kpStatus(s.kp) : undefined;
-        const xLevel = !s.xray ? "" : /^[XM]/.test(s.xray) ? "poor" : /^C/.test(s.xray) ? "fair" : "good";
-        const bzLevel = s.bz == null ? "" : s.bz <= -10 ? "poor" : s.bz < -3 ? "fair" : "good";
-        // ---- current conditions: eight tiles
-        this.set("stats", [
-            tile("SFI", f(s.sfi), lvl(s.sfi, (v) => v >= 150, (v) => v >= 90), ago(s.sfiAt, now), "10.7 cm solar flux: higher means better HF above 20 m"),
-            tile("Sunspots", f(s.ssn), lvl(s.ssn, (v) => v >= 100, (v) => v >= 50), ago(s.ssnAt, now), "Daily sunspot number: more spots, more ionization"),
-            tile("Kp", f(s.kp, 2), lvl(s.kp, (v) => v < 3, (v) => v < 5), kpNow?.text ?? "", "Planetary K index (estimated, latest): 5 or more is a geomagnetic storm"),
-            tile("A", f(s.a), lvl(s.a, (v) => v < 20, (v) => v < 30), "today", "Estimated planetary A index for today (UTC): lower is quieter"),
-            tile("Solar wind", s.wind != null ? `${f(s.wind)}<small>km/s</small>` : "—", lvl(s.wind, (v) => v < 500, (v) => v < 700), ago(s.windAt, now), "Solar wind speed: fast wind can stir up the geomagnetic field"),
-            tile("Bt", s.bt != null ? `${f(s.bt)}<small>nT</small>` : "—", lvl(s.bt, (v) => v < 10, (v) => v < 20), ago(s.magAt, now), "Interplanetary magnetic field strength"),
-            tile("Bz", s.bz != null ? `${s.bz > 0 ? "+" : ""}${f(s.bz)}<small>nT</small>` : "—", bzLevel, s.bz == null ? "" : s.bz < 0 ? "southward" : s.bz > 0 ? "northward" : "neutral", "IMF Bz: strongly southward (negative) lets solar wind energy in and triggers storms"),
-            tile("X-ray", s.xray ?? "—", xLevel, ago(s.xrayAt, now), "GOES X-ray class: M/X flares can black out sunlit HF paths"),
-        ].join(""));
-        // ---- nearest ionosonde
+        const home = this.cfg?.lat != null && this.cfg?.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
+        const a = assess(s, home, now);
+        this.set("verdict", `<div class="sw-head ${a.level}"><i></i><b>${a.level === "good" ? "Good" : a.level === "fair" ? "Fair" : "Poor"}</b><span>${esc(a.headline)}</span></div>`);
+        this.set("rows", a.rows.map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div><div class="d">${esc(r.detail)}</div></div>`).join(""));
+        // The numbers behind it, for those who want them (hover for meaning).
         const io = s.iono;
-        const mhz = (v) => (v == null ? "—" : `${v.toFixed(v < 10 ? 2 : 1)}<small>MHz</small>`);
-        this.set("iono", io
-            ? `<div class="sw-iohead"><span>Ionosphere near you</span><span class="muted" title="KC2G / GIRO ionosonde · confidence ${io.cs}%">${esc(io.station)} · ${km(io.km)} · ${ago(io.at, now)}</span></div>
-         <div class="sw-iorow">
-           ${tile("MUF 3000 km", mhz(io.muf), lvl(io.muf, (v) => v >= 21, (v) => v >= 14), "", "Maximum usable frequency for a 3000 km hop near the ionosonde (not a path from you)")}
-           ${tile("foF2", mhz(io.fof2), "", "", "F2 layer critical frequency: the highest frequency reflected straight up (NVIS)")}
-           ${tile("Sporadic E", io.foes != null ? mhz(io.foes) : "none", lvl(io.foes, (v) => v < 5, (v) => v < 8).replace("good", ""), "", "Sporadic-E critical frequency: high values mean Es openings on 10 m and 6 m")}
-           ${tile("F2 height", io.hmf2 != null ? `${f(io.hmf2)}<small>km</small>` : "—", "", "", "Height of the F2 layer peak")}
-         </div>`
-            : `<div class="sw-iohead"><span>Ionosphere near you</span><span class="muted">no ionosonde reporting nearby in the last hour</span></div>`);
-        // ---- NOAA scales: now + 3-day outlook
-        const sc = s.scales ?? [];
-        if (sc.length) {
-            const cur = sc[0];
-            const pill = (k, name, x) => `<div class="pill ${x.level >= 3 ? "poor" : x.level >= 1 ? "fair" : "good"}" title="NOAA ${name} scale, now"><i></i>${k}${x.level || ""} ${x.level ? esc(x.text ?? "") : "none"}</div>`;
-            const pct = (v) => (v == null ? "—" : `${v}%`);
-            const days = sc.slice(1).map((d) => {
-                const day = new Date(d.date + "T12:00:00Z").toLocaleDateString(undefined, { weekday: "short", timeZone: "UTC" });
-                const g = d.g.level ? `G${d.g.level}` : "—";
-                return `<tr><th>${day}</th><td title="Chance of R1-R2 / R3+ radio blackouts">${pct(d.r.minorPct)} / ${pct(d.r.majorPct)}</td><td title="Chance of an S1+ radiation storm">${pct(d.s.prob)}</td><td title="Forecast geomagnetic storm level">${g}</td></tr>`;
-            }).join("");
-            this.set("scales", `
-        <div class="sw-now">${pill("R", "radio blackout", cur.r)}${pill("S", "radiation storm", cur.s)}${pill("G", "geomagnetic storm", cur.g)}</div>
-        ${days ? `<table class="sw-outlook"><thead><tr><th></th><th>Blackouts R1–2 / R3+</th><th>Radiation S1+</th><th>Storm</th></tr></thead><tbody>${days}</tbody></table>` : ""}`);
-        }
-        else {
-            this.set("scales", "");
-        }
+        const ioText = io
+            ? `<span title="Nearest ionosonde with a usable reading (KC2G / GIRO), confidence ${io.cs}%${io.cs < 60 ? ", lower than usual" : ""}">ionosonde ${esc(io.station.split(",")[0])} ${km(io.km)} · ${ago(io.at, now)}${io.cs < 60 ? " (low confidence)" : ""}</span>`
+            : `<span title="${esc(s.ionoNote ?? "No ionosonde data yet")}; upper-band status is estimated from solar flux">no nearby ionosonde: estimated</span>`;
+        const n = (label, v, tip) => `<span title="${tip}">${label} ${v}</span>`;
+        this.set("nums", [
+            n("SFI", f(s.sfi), "Solar flux: higher means the upper bands open more"),
+            n("SSN", f(s.ssn), "Sunspot number"),
+            n("Kp", f(s.kp, 1), "Geomagnetic activity 0–9: 5 or more is a storm"),
+            n("A", f(s.a), "Daily geomagnetic activity: under 20 is quiet"),
+            s.wind != null ? n("wind", `${f(s.wind)} km/s`, "Solar wind speed: over 500 can stir up storms") : "",
+            s.bz != null ? n("Bz", f(s.bz), "Solar wind magnetic field: strongly negative (south) can trigger storms") : "",
+            s.xray ? n("X-ray", s.xray, "Flare strength: M and X class flares fade out daytime HF") : "",
+            ioText,
+        ].filter(Boolean).join(" · "));
         this.set("kp", kpChart(s, now));
         this.set("cap", s.hpiN != null
             ? `Auroral oval · power N ${f(s.hpiN)} / S ${f(s.hpiS)} GW`

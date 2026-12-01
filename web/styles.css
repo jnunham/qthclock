@@ -361,3 +361,15 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .plugin-card .result.error { color: var(--poor); }
 .plugin-card .actions .spacer { flex: 1; }
 .plugin-card input { letter-spacing: 0; font-size: 1.05rem; }
+
+/* First-run "what do you want to see?" */
+.view-card { width: min(40rem, 94vw); max-height: 92vh; overflow-y: auto; }
+.view-card fieldset { border: 1px solid var(--line); border-radius: 0.6rem; padding: 0.6rem 0.8rem 0.8rem; margin: 0; }
+.view-card legend { font-weight: 600; padding: 0 0.3rem; }
+.view-card .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 0.35rem 1rem; }
+.view-card .checks label, .view-card .seg label { flex-direction: row; align-items: flex-start; gap: 0.45rem; font-weight: 500; font-size: 0.92rem; }
+.view-card .checks input, .view-card .seg input { width: auto; margin-top: 0.2rem; }
+.view-card .seg { display: flex; flex-wrap: wrap; gap: 0.4rem 1.2rem; }
+.view-card .checks .small { display: block; font-weight: 400; }
+.setup-card .steps { text-transform: uppercase; letter-spacing: 0.08em; }
+@media (max-width: 560px) { .view-card .checks { grid-template-columns: 1fr; } }

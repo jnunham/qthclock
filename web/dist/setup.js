@@ -1,4 +1,19 @@
 import { toGrid } from "./astro.js";
+import { PRESETS, fetchSettings, saveSettings } from "./settings.js";
+import { PLUGIN_INFO, fetchPlugins, showPluginSetup } from "./plugins.js";
+/** What the first-run "what do you want to see?" step offers. */
+const SHOW = [
+    { key: "clock", label: "Clock", hint: "UTC and local time" },
+    { key: "dedx", label: "DE / DX", hint: "your station and the DX you're looking at" },
+    { key: "mySignal", label: "My signal", hint: "who hears you, from PSK Reporter / RBN" },
+    { key: "openings", label: "Band openings", hint: "which bands are open from your QTH" },
+    { key: "space", label: "Space weather", hint: "SFI, K-index, aurora" },
+    { key: "log", label: "Latest QSOs", hint: "needs the Wavelog plugin" },
+    { key: "needed", label: "DXCC needed", hint: "needs the DX Hunter plugin" },
+    { key: "arcs", label: "Map: lines to stations hearing me", hint: "" },
+    { key: "grayline", label: "Map: gray line", hint: "" },
+    { key: "solar", label: "Solar numbers in the top bar", hint: "" },
+];
 /**
  * First-run (and "Change station") dialog: callsign and grid square.
  * Saves to the server, which writes config.json and reconnects the feeds.
@@ -10,6 +25,7 @@ export function showSetup(cfg, firstRun) {
         const canLocate = window.isSecureContext && "geolocation" in navigator;
         wrap.innerHTML = `
       <form class="setup-card" autocomplete="off">
+        ${firstRun ? `<p class="steps muted small">Step 1 of 2</p>` : ""}
         <h1>${firstRun ? "Welcome to QTHClock" : "Your station"}</h1>
         <p class="muted">${firstRun
             ? "QTHClock shows who hears you, what you hear and what DX you can work. First, tell it where your station is."
@@ -60,8 +76,67 @@ export function showSetup(cfg, firstRun) {
                 err.hidden = false;
                 return;
             }
-            location.reload(); // simplest way to rebuild every panel for the new station
+            if (!firstRun)
+                return location.reload(); // rebuild every panel for the new station
+            wrap.remove();
+            await chooseView();
+            location.reload();
         });
     });
+}
+/**
+ * First run, step 2 and 3: what to show, then which plugins to set up.
+ * Everything here can be changed later in Settings.
+ */
+async function chooseView() {
+    const settings = await fetchSettings();
+    const plugins = await fetchPlugins().catch(() => []);
+    const wrap = document.createElement("div");
+    wrap.id = "setup";
+    wrap.innerHTML = `
+    <form class="setup-card view-card">
+      <p class="steps muted small">Step 2 of 2</p>
+      <h1>What do you want to see?</h1>
+      <p class="muted">Pick a layout and the panels you want. You can change all of this later in Settings (⚙ or press s).</p>
+      <fieldset><legend>Layout</legend>
+        <div class="seg">${Object.entries(PRESETS).map(([k, p]) => `<label><input type="radio" name="preset" value="${k}" ${settings.preset === k ? "checked" : ""}><span>${p.label}</span></label>`).join("")}</div>
+      </fieldset>
+      <fieldset><legend>Show</legend>
+        <div class="checks">${SHOW.map((o) => `
+          <label><input type="checkbox" name="show" value="${o.key}" ${settings.show[o.key] ? "checked" : ""}>
+            <span>${o.label}${o.hint ? ` <span class="muted small">${o.hint}</span>` : ""}</span></label>`).join("")}</div>
+      </fieldset>
+      ${plugins.length ? `<fieldset><legend>Plugins <span class="muted small">set up next</span></legend>
+        <div class="checks">${plugins.map((p) => `
+          <label><input type="checkbox" name="plugin" value="${p.name}" ${p.enabled ? "checked" : ""}>
+            <span>${PLUGIN_INFO[p.name].title} <span class="muted small">${PLUGIN_INFO[p.name].blurb}</span></span></label>`).join("")}</div>
+      </fieldset>` : ""}
+      <div class="actions"><button type="submit" class="primary">Finish</button></div>
+    </form>`;
+    document.body.append(wrap);
+    const form = wrap.querySelector("form");
+    const picked = (name) => Array.from(form.querySelectorAll(`input[name="${name}"]:checked`), (i) => i.value);
+    // Ticking a panel that needs a plugin ticks the plugin too.
+    form.addEventListener("change", (e) => {
+        const t = e.target;
+        const need = t.name === "show" && t.checked ? { log: "wavelog", needed: "dxhunter" }[t.value] : "";
+        const box = need && form.querySelector(`input[name="plugin"][value="${need}"]`);
+        if (box)
+            box.checked = true;
+    });
+    await new Promise((done) => form.addEventListener("submit", (e) => { e.preventDefault(); done(); }));
+    const show = picked("show");
+    const next = {
+        ...settings,
+        preset: picked("preset")[0] ?? settings.preset,
+        show: Object.fromEntries(Object.keys(settings.show).map((k) => [k, show.includes(k)])),
+    };
+    await saveSettings(next);
+    wrap.remove();
+    for (const name of picked("plugin")) {
+        const p = plugins.find((x) => x.name === name);
+        if (p && !p.enabled)
+            await showPluginSetup(p);
+    }
 }
 //# sourceMappingURL=setup.js.map

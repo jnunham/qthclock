@@ -1,0 +1,29 @@
+# QTHClock. Nothing here needs editing: setup happens in the browser.
+# Optional: put QTHCLOCK_PORT=8073 (or another port) in a .env file next to this.
+name: qthclock
+services:
+  qthclock:
+    build: .
+    image: qthclock:local
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${QTHCLOCK_PORT:-8073}:8073"
+    environment:
+      TZ: ${TZ:-UTC}
+    volumes:
+      - qthclock-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp:size=16m
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 256m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
+
+volumes:
+  qthclock-data:

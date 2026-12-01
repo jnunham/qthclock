@@ -14,6 +14,31 @@ A shack display built around **your station**. It combines HamClock's at-a-glanc
 
 Spots from everyone else in the world are filtered out on the server, so the screen stays calm and the feeds stay light.
 
+
+## Run it in Docker (any Linux box, e.g. a mini PC)
+
+QTHClock runs as one small container (about 7 MB binary, ~20 MB RAM). Copy and paste:
+
+```bash
+git clone https://github.com/jnunham/qthclock.git ~/qthclock
+cd ~/qthclock && sudo docker compose up -d --build
+```
+
+Open `http://<this-machine's-IP>:8073`. The first visit asks for your callsign and grid, what you want on screen, and which plugins to set up. Everything is stored in the Docker volume `qthclock_qthclock-data`, so rebuilding or upgrading keeps your settings. To use another port, create a file named `.env` containing `QTHCLOCK_PORT=8080` and run the command again.
+
+**Moving from a Raspberry Pi:** on the new machine, in the `~/qthclock` folder, run
+
+```bash
+bash scripts/import-from-pi.sh pi@<pi-address>
+```
+
+It copies the Pi's `config.json` and `data/` (layout, plugins, caches) into the container, starts it, and tells you how to stop the Pi's copy.
+
+**Upgrade:** `cd ~/qthclock && git pull && sudo docker compose up -d --build`
+**Logs:** `sudo docker compose logs --tail=100 qthclock`  ·  **Connection tests:** `sudo docker compose exec qthclock /app/qthclock -config /data/config.json -check-dxhunter` (or `-check-wavelog`)
+
+QTHClock only makes outgoing connections (RBN, PSK Reporter, NOAA, your Wavelog and DX Hunter), so the container uses Docker's normal networking. If Wavelog or DX Hunter run on the same machine, give their address as the machine's LAN IP, not `localhost`.
+
 ## Install and run
 
 QTHClock needs **only Go 1.22 or newer** to build and run. The web front end is already compiled (`web/dist`), so you don't need Node or TypeScript unless you change the front-end code.

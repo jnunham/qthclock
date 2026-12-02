@@ -179,10 +179,13 @@ export function initDrawer(
     const u = lastUpdate;
     const box = drawer.querySelector<HTMLElement>(".updates");
     if (!box || !u) return;
-    box.hidden = !!u.unavailable;
-    box.querySelector(".uver")!.textContent = u.state === "updating" ? "Updating…"
+    // Say what's actually going on; never "up to date" after a failed check.
+    box.querySelector(".uver")!.textContent = u.unavailable
+      ? "In-app updates aren't running (see the README's Updates section)"
+      : u.state === "updating" ? "Updating…"
+      : u.state === "error" ? `Version ${u.current ?? "?"} · couldn't check for updates: ${u.error ?? "unknown error"}`
       : `Version ${u.current ?? "?"} · ${u.behind ? "update available" : "up to date"}`;
-    box.querySelector<HTMLElement>('[data-update="open"]')!.hidden = !u.behind;
+    box.querySelector<HTMLElement>('[data-update="open"]')!.hidden = !u.behind || !!u.unavailable;
   };
   let painting = false;
   const paintUpdates = () => {

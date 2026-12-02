@@ -21,3 +21,6 @@ EXPOSE 8073
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -q -O /dev/null http://127.0.0.1:8073/api/config || exit 1
 CMD ["/app/qthclock", "-config", "/data/config.json"]
+# Which commit this image was built from (set by the updater).
+ARG APP_REVISION=""
+LABEL org.opencontainers.image.revision=$APP_REVISION

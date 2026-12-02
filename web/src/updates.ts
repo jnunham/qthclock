@@ -15,6 +15,7 @@ export interface UpdateStatus {
   step?: string;
   error?: string;
   checkedAt?: number;
+  note?: string; // why an update is offered without new commits
   log?: string[];
 }
 
@@ -115,7 +116,7 @@ export function showUpdateDialog(): Promise<void> {
       `<li>${esc(c.subject)} <span class="muted small">${esc(c.when)}</span></li>`).join("");
     wrap.innerHTML = `<div class="setup-card update-card">
       ${failed ? `<h1>Update didn't work</h1><p class="error">${esc(s.error || "")}</p><p class="muted">QTHClock is still running the previous version.</p>`
-        : s.behind ? `<h1>Update available</h1><p class="muted">QTHClock restarts for about a minute; your settings are kept.</p>`
+        : s.behind ? `<h1>Update available</h1>${s.note ? `<p class="muted">${esc(s.note)}</p>` : ""}<p class="muted">QTHClock restarts for about a minute; your settings are kept.</p>`
         : `<h1>Up to date</h1><p class="muted">You're running ${esc(s.current || "the latest version")}.</p>`}
       ${changes ? `<details><summary class="muted small">What's new</summary><ul class="changes">${changes}</ul></details>` : ""}
       ${failed && s.log?.length ? `<details><summary class="muted small">Details</summary><pre>${esc(s.log.slice(-25).join("\n"))}</pre></details>` : ""}

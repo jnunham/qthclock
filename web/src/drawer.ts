@@ -1,3 +1,4 @@
+import { changePassword, signOut } from "./auth.js";
 import { PRESETS, THEMES, type Preset, type Settings, type Theme } from "./settings.js";
 import type { ServerConfig } from "./types.js";
 import { onUpdateStatus, refreshUpdates, showUpdateDialog } from "./updates.js";
@@ -34,6 +35,9 @@ export function initDrawer(
         <h3>Updates</h3>
         <div class="plugin"><span class="uver muted small"></span><button data-update="check">Check now</button><button data-update="open" hidden>Update…</button></div>
       </div>
+
+      <h3>Security</h3>
+      <div class="plugin"><span class="muted small">Changes need the admin password</span><button data-auth="change">Change password</button><button data-auth="out">Sign out</button></div>
 
       <h3>Plugins</h3>
       <div class="plugins"><span class="muted small">Loading…</span></div>
@@ -177,7 +181,7 @@ export function initDrawer(
     if (!box || !u) return;
     box.hidden = !!u.unavailable;
     box.querySelector(".uver")!.textContent = u.state === "updating" ? "Updating…"
-      : `Version ${u.current ?? "?"} · ${u.behind ? `${u.behind} update${u.behind > 1 ? "s" : ""} available` : "up to date"}`;
+      : `Version ${u.current ?? "?"} · ${u.behind ? "update available" : "up to date"}`;
     box.querySelector<HTMLElement>('[data-update="open"]')!.hidden = !u.behind;
   };
   let painting = false;
@@ -197,6 +201,16 @@ export function initDrawer(
     } else if (which === "open") {
       drawer.hidden = true;
       await showUpdateDialog();
+    }
+  });
+  drawer.addEventListener("click", async (e) => {
+    const which = (e.target as HTMLElement).dataset.auth;
+    if (which === "change") {
+      drawer.hidden = true;
+      await changePassword();
+    } else if (which === "out") {
+      await signOut();
+      (e.target as HTMLButtonElement).textContent = "Signed out";
     }
   });
   drawer.addEventListener("click", (e) => {

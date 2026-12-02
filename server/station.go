@@ -260,7 +260,7 @@ func lanIPs() []string {
 
 // printURLs shows where to open the display, including LAN addresses for a
 // Pi you're setting up from another computer.
-func printURLs(listen string, configured bool) {
+func printURLs(listen string, configured, https bool) {
 	_, port, err := net.SplitHostPort(listen)
 	if err != nil {
 		port = "8073"
@@ -269,7 +269,11 @@ func printURLs(listen string, configured bool) {
 	if addrs, err := net.InterfaceAddrs(); err == nil {
 		for _, a := range addrs {
 			if ip, ok := a.(*net.IPNet); ok && ip.IP.To4() != nil && !ip.IP.IsLoopback() {
-				urls = append(urls, "http://"+ip.IP.String()+":"+port)
+				scheme := "http://"
+				if https {
+					scheme = "https://"
+				}
+				urls = append(urls, scheme+ip.IP.String()+":"+port)
 			}
 		}
 	}
@@ -296,7 +300,7 @@ func saveConfig(path string, cfg Config, fileDemo bool) error {
 func newWavelog(cfg Config, add func(...logbook.QSO), status func(bool, string)) *logbook.Wavelog {
 	return &logbook.Wavelog{URL: cfg.Wavelog.URL, Key: cfg.Wavelog.APIKey, StationID: cfg.Wavelog.StationID,
 		Interval: time.Duration(cfg.Wavelog.IntervalSeconds) * time.Second, SkipTLSVerify: cfg.Wavelog.SkipTLSVerify,
-		Add: add, Status: status}
+		CertSHA256: cfg.Wavelog.CertSHA256, Add: add, Status: status}
 }
 
 // checkWavelog runs one Wavelog fetch and prints the result (qthclock -check-wavelog).
@@ -329,7 +333,8 @@ func checkWavelog(cfg Config) int {
 func (s *station) newDXHunter(cfg Config) *dxhunter.Poller {
 	cty := s.loc.CTY
 	return &dxhunter.Poller{URL: cfg.DXHunter.URL, Username: cfg.DXHunter.Username, Password: cfg.DXHunter.Password,
-		SkipTLSVerify: cfg.DXHunter.SkipTLSVerify, Interval: time.Duration(cfg.DXHunter.IntervalSeconds) * time.Second,
+		SkipTLSVerify: cfg.DXHunter.SkipTLSVerify, CertSHA256: cfg.DXHunter.CertSHA256,
+		OnPin: func(fp string) { s.savePin("dxhunter", cfg.DXHunter.URL, fp) }, Interval: time.Duration(cfg.DXHunter.IntervalSeconds) * time.Second,
 		Max: cfg.DXHunter.MaxSpots,
 		Locate: func(sp *dxhunter.Spot) {
 			if cty == nil {
@@ -359,7 +364,9 @@ func (s *station) startPlugins(feedCtx context.Context, cfg Config) {
 	case cfg.Wavelog.URL == "" || cfg.Wavelog.APIKey == "":
 		wlStatus(false, "Wavelog is on but not set up: open Settings › Plugins › Wavelog")
 	default:
-		go newWavelog(cfg, s.recent.Add, wlStatus).Run(ctx)
+		wl := newWavelog(cfg, s.recent.Add, wlStatus)
+		wl.OnPin = func(fp string) { s.savePin("wavelog", cfg.Wavelog.URL, fp) }
+		go wl.Run(ctx)
 	}
 
 	switch {

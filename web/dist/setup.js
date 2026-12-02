@@ -1,3 +1,4 @@
+import { authState } from "./auth.js";
 import { toGrid } from "./astro.js";
 import { PRESETS, fetchSettings, saveSettings } from "./settings.js";
 import { PLUGIN_INFO, fetchPlugins, showPluginSetup } from "./plugins.js";
@@ -31,7 +32,8 @@ const steps = (n) => `<p class="steps muted small">Step ${n} of 3</p>`;
 /** First run (all steps) or Settings › Station (step 1 only). */
 export async function showSetup(cfg, firstRun) {
     const settings = await fetchSettings();
-    const saved = await stationStep(cfg, settings, firstRun);
+    const needPassword = !(await authState()).hasPassword;
+    const saved = await stationStep(cfg, settings, firstRun, needPassword);
     if (!saved)
         return;
     if (!firstRun)
@@ -48,7 +50,7 @@ export async function showSetup(cfg, firstRun) {
     location.reload();
 }
 /** Step 1: station and spot sources. Resolves with the (unit-updated) settings, or null if cancelled. */
-function stationStep(cfg, settings, firstRun) {
+function stationStep(cfg, settings, firstRun, needPassword) {
     const f = cfg.feeds ?? { pskreporter: true, rbn: true, cluster: false, clusterAddr: "dxc.nc7j.com:7373", nearKm: 1500 };
     const units = settings.units;
     const near = Math.round(units === "mi" ? f.nearKm / KM_PER_MI : f.nearKm);
@@ -85,6 +87,12 @@ function stationStep(cfg, settings, firstRun) {
           <select name="units"><option value="mi" ${units === "mi" ? "selected" : ""}>miles</option><option value="km" ${units === "km" ? "selected" : ""}>km</option></select></span>
         <span class="muted small">of you — stations heard nearby are ones you can likely work.</span></label>
     </fieldset>
+    ${needPassword ? `<fieldset><legend>Admin password</legend>
+      <p class="muted small">Needed to change settings later, so others on your network can't. Watching the clock doesn't need it.</p>
+      <input name="username" autocomplete="username" value="qthclock" hidden>
+      <label>Password <span class="muted">at least 8 characters</span><input name="password" type="password" required minlength="8" autocomplete="new-password"></label>
+      <label>Same password again<input name="again" type="password" required minlength="8" autocomplete="new-password"></label>
+    </fieldset>` : ""}
     <p class="error" hidden></p>
     <div class="actions">
       ${firstRun ? "" : `<button type="button" class="cancel">Cancel</button>`}
@@ -114,10 +122,16 @@ function stationStep(cfg, settings, firstRun) {
                 clusterAddr: el("clusterAddr").value.trim(),
                 nearKm: Math.round(u === "mi" ? n * KM_PER_MI : n),
             };
+            if (needPassword && el("password").value !== el("again").value) {
+                err.textContent = "The two passwords don't match.";
+                err.hidden = false;
+                return;
+            }
             const res = await fetch("api/setup", {
                 method: "POST",
                 headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ callsign: el("call").value, grid: el("grid").value, feeds }),
+                body: JSON.stringify({ callsign: el("call").value, grid: el("grid").value, feeds,
+                    ...(needPassword ? { password: el("password").value } : {}) }),
             }).catch(() => undefined);
             const body = res ? await res.json().catch(() => ({})) : {};
             if (!res || !res.ok) {

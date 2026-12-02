@@ -24,91 +24,97 @@ export async function refreshUpdates(check = false) {
     }
     return last;
 }
-/** Top-bar button + periodic refresh. Call once at start-up. */
+/** Starts the update. Progress shows on the top-bar chip; screens reload by themselves afterwards. */
+export async function startUpdate() {
+    try {
+        publish(await call("start", "POST"));
+    }
+    catch (e) {
+        publish({ ...last, state: "failed", error: e.message });
+        return;
+    }
+    watch();
+}
+let watching = 0;
+function watch() {
+    if (watching)
+        return;
+    watching = window.setInterval(async () => {
+        try {
+            const s = await call("status");
+            publish(s);
+            if (s.state === "done")
+                setTimeout(() => location.reload(), 1500);
+            if (s.state !== "updating") {
+                clearInterval(watching);
+                watching = 0;
+            }
+        }
+        catch {
+            // QTHClock itself is restarting on the new version; main.ts reloads
+            // the page when the new server answers.
+            publish({ ...last, state: "updating", step: "Restarting on the new version…" });
+        }
+    }, 2000);
+}
+/** Top-bar chip + periodic check. Call once at start-up. */
 export function initUpdates(topbar) {
     const btn = document.createElement("button");
     btn.className = "update-chip";
     btn.hidden = true;
     topbar.append(btn);
-    btn.addEventListener("click", () => void showUpdateDialog());
+    btn.addEventListener("click", () => {
+        if (last.state === "updating")
+            return;
+        void showUpdateDialog();
+    });
     onUpdateStatus((s) => {
         const busy = s.state === "updating";
-        btn.hidden = !!s.unavailable || (!busy && !(s.behind && s.behind > 0));
-        btn.textContent = busy ? "Updating…" : `Update available${s.behind && s.behind > 1 ? ` (${s.behind})` : ""}`;
+        const failed = s.state === "failed" || s.state === "rolled_back";
+        btn.hidden = !!s.unavailable || (!busy && !failed && !(s.behind && s.behind > 0));
+        btn.classList.toggle("busy", busy);
+        btn.textContent = busy ? (s.step ? `Updating: ${s.step}` : "Updating…") : failed ? "Update failed" : "Update available";
+        btn.title = busy ? "QTHClock restarts by itself when this finishes" : failed ? (s.error ?? "") : "Click to update";
     });
-    void refreshUpdates();
+    void refreshUpdates().then((s) => s.state === "updating" && watch());
     setInterval(() => void refreshUpdates(), 10 * 60_000);
 }
+/**
+ * The update dialog: one "Update now" button. The list of changes is tucked
+ * behind "What's new" for anyone curious. Built once and never re-rendered,
+ * so a click can't land on a button that was just replaced.
+ */
 export function showUpdateDialog() {
     return new Promise((resolve) => {
+        const s = last;
+        const failed = s.state === "failed" || s.state === "rolled_back";
         const wrap = document.createElement("div");
         wrap.id = "setup";
-        wrap.innerHTML = `<div class="setup-card update-card"></div>`;
+        const changes = (s.changes ?? []).map((c) => `<li>${esc(c.subject)} <span class="muted small">${esc(c.when)}</span></li>`).join("");
+        wrap.innerHTML = `<div class="setup-card update-card">
+      ${failed ? `<h1>Update didn't work</h1><p class="error">${esc(s.error || "")}</p><p class="muted">QTHClock is still running the previous version.</p>`
+            : s.behind ? `<h1>Update available</h1><p class="muted">QTHClock restarts for about a minute; your settings are kept.</p>`
+                : `<h1>Up to date</h1><p class="muted">You're running ${esc(s.current || "the latest version")}.</p>`}
+      ${changes ? `<details><summary class="muted small">What's new</summary><ul class="changes">${changes}</ul></details>` : ""}
+      ${failed && s.log?.length ? `<details><summary class="muted small">Details</summary><pre>${esc(s.log.slice(-25).join("\n"))}</pre></details>` : ""}
+      <div class="actions"><span class="spacer"></span>
+        <button type="button" class="close">${s.behind ? "Not now" : "Close"}</button>
+        ${s.behind ? `<button type="button" class="primary go">${failed ? "Try again" : "Update now"}</button>` : ""}
+      </div></div>`;
         document.body.append(wrap);
-        const card = wrap.querySelector(".update-card");
-        let timer = 0;
-        let restarting = false;
         const close = () => {
-            clearInterval(timer);
             wrap.remove();
             resolve();
         };
         wrap.addEventListener("keydown", (e) => e.key === "Escape" && close());
-        const render = (s) => {
-            const changes = (s.changes ?? []).map((c) => `<li><span>${esc(c.subject)}</span> <span class="muted small">${esc(c.when)} · ${esc(c.sha)}</span></li>`).join("");
-            const busy = s.state === "updating" || restarting;
-            const head = s.state === "updating" ? `<h1>Updating…</h1><p class="step">${esc(s.step || "Working")}</p>`
-                : restarting ? `<h1>Restarting…</h1><p class="step">QTHClock is restarting on the new version. This page reloads by itself.</p>`
-                    : s.state === "rolled_back" ? `<h1>Update didn't work</h1><p class="error">${esc(s.error || "")}</p>`
-                        : s.state === "failed" ? `<h1>Update failed</h1><p class="error">${esc(s.error || "")}</p>`
-                            : s.behind ? `<h1>Update available</h1><p class="muted">${s.behind} new change${s.behind > 1 ? "s" : ""} since your version (${esc(s.current || "?")}). QTHClock restarts during the update (about a minute); your settings are kept.</p>`
-                                : `<h1>Up to date</h1><p class="muted">You're running ${esc(s.current || "the latest version")}.</p>`;
-            card.innerHTML = `${head}
-        ${changes && !busy ? `<ul class="changes">${changes}</ul>` : ""}
-        ${s.log?.length && (busy || s.state === "failed" || s.state === "rolled_back")
-                ? `<details ${busy ? "" : "open"}><summary class="muted small">Details</summary><pre>${esc(s.log.slice(-25).join("\n"))}</pre></details>` : ""}
-        <div class="actions">
-          <button type="button" class="check" ${busy ? "disabled" : ""}>Check again</button>
-          <span class="spacer"></span>
-          <button type="button" class="close">${busy ? "Hide" : "Close"}</button>
-          ${s.behind && !busy ? `<button type="button" class="primary go">Update now</button>` : ""}
-        </div>`;
-            card.querySelector(".close").addEventListener("click", close);
-            card.querySelector(".check").addEventListener("click", async () => render(await refreshUpdates(true)));
-            card.querySelector(".go")?.addEventListener("click", async () => {
-                try {
-                    publish(await call("start", "POST"));
-                }
-                catch (e) {
-                    publish({ ...last, state: "failed", error: e.message });
-                }
-                render(last);
-                poll();
-            });
-        };
-        const poll = () => {
-            clearInterval(timer);
-            timer = window.setInterval(async () => {
-                try {
-                    const s = await call("status");
-                    restarting = false;
-                    publish(s);
-                    render(s);
-                    if (s.state === "done")
-                        setTimeout(() => location.reload(), 1500);
-                    if (s.state !== "updating")
-                        clearInterval(timer);
-                }
-                catch {
-                    // QTHClock itself is restarting on the new version.
-                    restarting = true;
-                    render(last);
-                }
-            }, 2000);
-        };
-        render(last);
-        if (last.state === "updating")
-            poll();
+        wrap.addEventListener("click", (e) => e.target === wrap && close());
+        wrap.querySelector(".close").addEventListener("click", close);
+        const go = wrap.querySelector(".go");
+        go?.addEventListener("click", () => {
+            close();
+            void startUpdate();
+        });
+        (go ?? wrap.querySelector(".close")).focus();
     });
 }
 function esc(s) {

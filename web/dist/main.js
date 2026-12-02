@@ -1,3 +1,4 @@
+import "./auth.js"; // first: lets any request ask for the admin password
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides } from "./settings.js";
 import { SpotStore } from "./store.js";
 import { connectStream } from "./stream.js";

@@ -95,8 +95,9 @@ export function showPluginSetup(p: PluginView): Promise<boolean> {
         <label>Station location ID <span class="muted">only for a classic (non wl2_) key</span>
           <input name="stationId" inputmode="numeric" value="${esc(p.stationId || "")}">
         </label>`}
+        <p class="warn small" data-plain hidden>This address uses plain http://, so your ${dx ? "password" : "API key"} crosses the network unencrypted. Use https:// if the server supports it.</p>
         <label class="inline-check"><input name="skip" type="checkbox" ${p.skipTLSVerify ? "checked" : ""}>
-          <span>Accept a self-signed HTTPS certificate${dx ? " <span class=\"muted\">(DX Hunter makes its own, so leave this on)</span>" : ""}</span></label>
+          <span>Accept a self-signed HTTPS certificate <span class="muted">(remembered on first connect, then nothing else is accepted${dx ? "; DX Hunter makes its own, so leave this on" : ""})</span></span></label>
         <p class="result" hidden></p>
         <div class="actions">
           <button type="button" class="test">Test</button>
@@ -126,7 +127,15 @@ export function showPluginSetup(p: PluginView): Promise<boolean> {
       wrap.remove();
       resolve(saved);
     };
-    (form.elements.namedItem("url") as HTMLInputElement).focus();
+    const urlInput = form.elements.namedItem("url") as HTMLInputElement;
+    const plainWarn = form.querySelector<HTMLElement>("[data-plain]")!;
+    const checkPlain = () => {
+      const u = urlInput.value.trim().toLowerCase();
+      plainWarn.hidden = !u.startsWith("http://") || /^http:\/\/(localhost|127\.|\[::1\])/.test(u);
+    };
+    urlInput.addEventListener("input", checkPlain);
+    checkPlain();
+    urlInput.focus();
     wrap.querySelector(".cancel")!.addEventListener("click", () => close(false));
     wrap.addEventListener("keydown", (e) => e.key === "Escape" && close(false));
 

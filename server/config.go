@@ -7,7 +7,10 @@ import (
 )
 
 type Config struct {
-	Listen   string `json:"listen"`
+	Listen string `json:"listen"`
+	// TLS: "" or "auto" = HTTPS with a generated certificate; "off" = plain
+	// HTTP (behind a reverse proxy). QTHCLOCK_TLS overrides it.
+	TLS      string `json:"tls,omitempty"`
 	Callsign string `json:"callsign"`
 	Grid     string `json:"grid"`
 	WebDir   string `json:"webDir"`
@@ -40,7 +43,8 @@ type Config struct {
 		APIKey          string `json:"apiKey"`
 		StationID       string `json:"stationId"`
 		IntervalSeconds int    `json:"intervalSeconds"`
-		SkipTLSVerify   bool   `json:"skipTLSVerify"` // for a self-signed certificate
+		SkipTLSVerify   bool   `json:"skipTLSVerify"`        // for a self-signed certificate: pinned, see CertSHA256
+		CertSHA256      string `json:"certSha256,omitempty"` // remembered on first connect
 	} `json:"wavelog"`
 
 	// DXHunter shows the DXCC entities you still need that are on the air
@@ -52,7 +56,8 @@ type Config struct {
 		Username        string `json:"username"`
 		Password        string `json:"password"`
 		IntervalSeconds int    `json:"intervalSeconds"`
-		SkipTLSVerify   bool   `json:"skipTLSVerify"` // DX Hunter's certificate is self-signed
+		SkipTLSVerify   bool   `json:"skipTLSVerify"`        // DX Hunter's certificate is self-signed: pinned, see CertSHA256
+		CertSHA256      string `json:"certSha256,omitempty"` // remembered on first connect
 		MaxSpots        int    `json:"maxSpots"`
 	} `json:"dxhunter"`
 

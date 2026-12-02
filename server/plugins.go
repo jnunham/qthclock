@@ -8,6 +8,7 @@ import (
 	"log"
 	"net/http"
 	"net/url"
+	"qthclock/internal/pin"
 	"strings"
 	"time"
 
@@ -70,6 +71,9 @@ func applyPlugin(cfg Config, name string, f pluginForm) (Config, error) {
 		if f.URL != d.URL && f.Secret == "" && d.Password != "" {
 			return cfg, errors.New("enter the password again for the new address")
 		}
+		if f.URL != d.URL || f.SkipTLSVerify != d.SkipTLSVerify || f.Secret != "" {
+			d.CertSHA256 = "" // a new address (or re-entered password) trusts the certificate seen next
+		}
 		d.Enabled, d.URL, d.SkipTLSVerify = f.Enabled, f.URL, f.SkipTLSVerify
 		if f.Username != "" {
 			d.Username = f.Username
@@ -85,6 +89,9 @@ func applyPlugin(cfg Config, name string, f pluginForm) (Config, error) {
 		if f.URL != w.URL && f.Secret == "" && w.APIKey != "" {
 			return cfg, errors.New("enter the API key again for the new address")
 		}
+		if f.URL != w.URL || f.SkipTLSVerify != w.SkipTLSVerify || f.Secret != "" {
+			w.CertSHA256 = ""
+		}
 		w.Enabled, w.URL, w.StationID, w.SkipTLSVerify = f.Enabled, f.URL, f.StationID, f.SkipTLSVerify
 		if f.Secret != "" {
 			w.APIKey = f.Secret
@@ -99,6 +106,28 @@ func applyPlugin(cfg Config, name string, f pluginForm) (Config, error) {
 		return cfg, fmt.Errorf("unknown plugin %q", name)
 	}
 	return cfg, nil
+}
+
+// savePin remembers the self-signed certificate a plugin's server presented
+// the first time, if the plugin still points at the same address.
+func (s *station) savePin(name, forURL, fp string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	cfg := s.cfg
+	switch {
+	case name == "dxhunter" && cfg.DXHunter.URL == forURL && cfg.DXHunter.CertSHA256 == "":
+		cfg.DXHunter.CertSHA256 = fp
+	case name == "wavelog" && cfg.Wavelog.URL == forURL && cfg.Wavelog.CertSHA256 == "":
+		cfg.Wavelog.CertSHA256 = fp
+	default:
+		return
+	}
+	if err := saveConfig(s.path, cfg, s.fileDemo); err != nil {
+		log.Printf("plugin %s: saving certificate pin: %v", name, err)
+		return
+	}
+	s.cfg = cfg
+	log.Printf("plugin %s: trusting its certificate %s from now on", name, pin.Short(fp))
 }
 
 // setPlugin saves a plugin's settings and restarts just the plugins.

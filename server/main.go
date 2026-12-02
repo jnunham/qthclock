@@ -34,6 +34,7 @@ func main() {
 	demo := flag.Bool("demo", false, "generate fake spots instead of connecting to live feeds")
 	checkWL := flag.Bool("check-wavelog", false, "test the Wavelog connection once and exit")
 	checkDX := flag.Bool("check-dxhunter", false, "test the DX Hunter connection once and exit")
+	resetPW := flag.Bool("reset-password", false, "forget the admin password; the next change in the browser asks for a new one")
 	flag.Parse()
 	if *showVersion {
 		fmt.Println("QTHClock", version)
@@ -48,6 +49,13 @@ func main() {
 		log.Fatalf("config: %v", err)
 	}
 	resolveDataDir(&cfg, *cfgPath)
+	if *resetPW {
+		if err := os.Remove(filepath.Join(cfg.DataDir, authFile)); err != nil && !os.IsNotExist(err) {
+			log.Fatalf("reset password: %v", err)
+		}
+		fmt.Println("Admin password removed. Open QTHClock in a browser to set a new one.")
+		return
+	}
 	url := localURL(cfg.Listen)
 	if !*checkWL && !*checkDX && alreadyRunning(cfg.Listen) {
 		log.Printf("QTHClock is already running at %s", url)
@@ -159,6 +167,8 @@ func main() {
 	boot := time.Now().UnixMilli() // lets open screens notice a restart and reload new code
 
 	mux := http.NewServeMux()
+	guard := newGuard(cfg.DataDir)
+	guard.routes(mux)
 	mux.HandleFunc("GET /api/world", func(w http.ResponseWriter, r *http.Request) {
 		if _, err := os.Stat(worldPath); err != nil {
 			http.Error(w, "map outlines not ready yet", http.StatusServiceUnavailable)
@@ -203,15 +213,32 @@ func main() {
 		var req struct {
 			Callsign, Grid string
 			Feeds          *feedForm
+			Password       string // admin password, created by the first-run wizard
 		}
 		if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 			http.Error(w, "bad request", http.StatusBadRequest)
 			return
 		}
+		newPassword := !guard.hasPassword()
+		if newPassword {
+			if err := checkNewPassword(req.Password); err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				writeJSON(w, map[string]string{"error": err.Error()})
+				return
+			}
+		}
 		if err := st.setStation(req.Callsign, req.Grid, req.Feeds); err != nil {
 			w.WriteHeader(http.StatusBadRequest)
 			writeJSON(w, map[string]string{"error": err.Error()})
 			return
+		}
+		if newPassword {
+			if err := guard.setPassword(req.Password); err != nil {
+				w.WriteHeader(http.StatusInternalServerError)
+				writeJSON(w, map[string]string{"error": err.Error()})
+				return
+			}
+			guard.issue(w, r)
 		}
 		writeJSON(w, map[string]bool{"ok": true})
 	})
@@ -223,7 +250,7 @@ func main() {
 	mux.HandleFunc("GET /api/stream", func(w http.ResponseWriter, r *http.Request) { serveSSE(w, r, hub) })
 	mux.Handle("/", newStatic(cfg.WebDir, boot))
 
-	srv := &http.Server{Addr: cfg.Listen, Handler: mux}
+	srv := &http.Server{Addr: cfg.Listen, Handler: guard.wrap(mux), ReadHeaderTimeout: 10 * time.Second}
 	go func() {
 		<-ctx.Done()
 		sh, cancel := context.WithTimeout(context.Background(), 3*time.Second)
@@ -235,14 +262,14 @@ func main() {
 		log.Fatal(err)
 	}
 	windowsBanner(url)
-	printURLs(cfg.Listen, st.config().configured())
+	printURLs(cfg.Listen, st.config().configured(), tlsEnabled(cfg))
 	if !*noBrowser {
 		openBrowser(url)
 	}
 	currentListen, bootID = cfg.Listen, boot
 	var handingOver atomic.Bool
 	releasePort = func() { handingOver.Store(true); ln.Close() }
-	if err := srv.Serve(ln); err != nil && err != http.ErrServerClosed && !handingOver.Load() {
+	if err := serveApp(srv, ln, cfg); err != nil && err != http.ErrServerClosed && !handingOver.Load() {
 		log.Fatal(err)
 	}
 	if handingOver.Load() {

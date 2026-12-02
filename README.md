@@ -7,7 +7,7 @@ A shack display built around **your station**. It combines HamClock's at-a-glanc
 - **On air:** the band and mode you're on, worked out from who's hearing you (like HamSpotter / HamAlert). No radio connection needed.
 - **DE / DX:** your location and the DX station's — any station you click (or, with Wavelog, your last QSO partner): local time, sunrise and sunset, short- and long-path bearing and distance.
 - **Map** of the whole world (flat, HamClock-style) with the gray line. Lines run from you to each **station hearing you** (the dot is where that station is); a white circle marks the DX. Colour = band. The gray line is a soft gradient through twilight.
-- **Band conditions**: a plain-language verdict (Good / Fair / Poor) on what space weather is doing to HF right now, with one line each for the upper bands (how high up the spectrum signals will go, from the nearest ionosonde or, if none is reporting, estimated from solar flux and day/night), geomagnetic storms, radio blackouts from solar flares, polar absorption and sporadic E (only when they matter), and the next 3 days. The raw numbers (SFI, Kp, solar wind, X-ray…) sit in one small line, with tooltips saying what each means; the aurora oval and Kp chart appear when the panel is tall enough.
+- **Band conditions**: a plain-language verdict (Good / Fair / Poor) on what space weather is doing to HF right now. First line: **which bands are open now**, measured rather than predicted: a strip of band chips, filled where far-away stations heard *you* and outlined where skimmers within ~500 miles of you heard strong DX, over the last 15 minutes (the same evidence as Band openings, so the two always agree). Only if there are no spots at all does it fall back to the nearest ionosonde's MUF or a solar-flux estimate, labelled as an estimate. Then one line each for geomagnetic storms, radio blackouts from solar flares, polar absorption and sporadic E (only when they matter), and the next 3 days. The raw numbers (SFI, Kp, solar wind, X-ray…) sit in one small line, with tooltips saying what each means; the aurora oval and Kp chart appear when the panel is tall enough.
 
 Optional integrations, off unless you turn them on (see [Plugins](#plugins-wavelog-and-dx-hunter)):
 
@@ -27,7 +27,7 @@ Spots from everyone else in the world are filtered out on the server, so the scr
 2. Double-click it. A small window opens saying QTHClock is running, and your browser opens the setup: callsign, grid, spot sources, what to show, and optional Wavelog / DX Hunter.
 3. Keep the window open (minimise it). Closing it stops QTHClock.
 
-Windows may say **"Windows protected your PC"** the first time, because the app isn't signed with a paid certificate: click **More info › Run anyway**. When Windows Firewall asks, allow **private networks** if you want other screens in the house (a TV, a tablet) to open `http://<this-PC's-IP>:8073`.
+Windows may say **"Windows protected your PC"** the first time, because the app isn't signed with a paid certificate: click **More info › Run anyway**. When Windows Firewall asks, allow **private networks** if you want other screens in the house (a TV, a tablet) to open `https://<this-PC's-IP>:8073`.
 
 - **Start with Windows:** Settings (⚙ or press **s**) › *Start QTHClock when I log in to Windows*. It then starts minimised, without opening a browser.
 - **Updates:** an **Update available** button appears when a new version is released. **Update now** downloads it, checks its checksum, swaps it in and restarts; if the new version doesn't start, the previous one is put back automatically.
@@ -43,17 +43,23 @@ git clone https://github.com/jnunham/qthclock.git ~/qthclock
 cd ~/qthclock && sudo docker compose up -d --build
 ```
 
-Open `http://<this-machine's-IP>:8073`. Setup runs in the browser — no files to edit:
+Open `https://<this-machine's-IP>:8073`. Setup runs in the browser — no files to edit:
 
-1. **Your station** — callsign, grid square, where spots come from (PSK Reporter, Reverse Beacon Network, a DX cluster of your choice) and how far away a spotter can be.
+1. **Your station** — callsign, grid square, where spots come from (PSK Reporter, Reverse Beacon Network, a DX cluster of your choice), how far away a spotter can be, and an **admin password**.
 2. **What to see** — layout (Balanced, Map only, Lists focus, Wall/TV) and panels.
 3. **Optional integrations** — tick **Wavelog** and/or **DX Hunter** if you use them and you'll be asked for their details; leave both unticked if you don't. QTHClock works fully without them, and their panels only appear when they're on.
 
 Change any of it later in Settings (⚙ or press **s**): *Station* reopens step 1, *Plugins* turns integrations on or off. Everything is stored in the Docker volume `qthclock_qthclock-data`, so rebuilding or updating keeps your settings. To use another port, create a file named `.env` containing `QTHCLOCK_PORT=8080` and run the command again.
 
-**Updates:** when a new version is pushed to GitHub, an **Update available** button appears in the top bar (checked hourly; Settings › Updates › *Check now* checks immediately). The dialog lists what changed; **Update now** pulls the new code, rebuilds and restarts QTHClock, and every open screen reloads by itself. If the new version doesn't pass its health check, the previous one is put back automatically.
+**Updates:** when a new version is pushed to GitHub, an **Update available** button appears in the top bar (checked hourly; Settings › Updates › *Check now* checks immediately). Click it, then **Update now**: the button shows progress while it pulls the new code, rebuilds and restarts QTHClock, and every open screen reloads by itself. If the new version doesn't pass its health check, the previous one is put back automatically.
 
 This is done by the small `updater` container in `compose.yaml`. It needs access to Docker to rebuild QTHClock, so it has no open port: only QTHClock can reach it, with a token the two share. It won't touch the folder if you've edited files in it by hand. Don't want it? Delete the `updater:` service (and the two `QTHCLOCK_UPDATER_` lines) from `compose.yaml`, and update by hand with `git pull && sudo docker compose up -d --build`. If an update ever changes the updater itself, run that command once.
+
+**Security:** QTHClock serves **HTTPS** on its port, with a certificate it creates on first start. Your browser warns about it once because it's self-signed (made by QTHClock, not a public authority): choose *Advanced › Proceed*. After that, logins and API keys are encrypted on your network. Old `http://` links are redirected to `https://`. The certificate's fingerprint is in the log (`docker compose logs qthclock | grep fingerprint`) if you want to compare it with what the browser shows. To make the certificate match the address you type, put `QTHCLOCK_TLS_NAMES=192.168.1.50` (this machine's address) in `.env`. To use your own certificate (e.g. from mkcert, which removes the warning), put `cert.pem` and `key.pem` in the data volume's `tls/` folder and delete `tls/generated`.
+
+Watching the clock needs no login, so wall screens just work. **Changing anything** (settings, plugins, updates) needs the admin password you set in the setup wizard; a screen stays signed in for 30 days. Existing installs are asked to create one the first time something is changed. After 5 wrong passwords, that address waits before it can try again. Forgot it? `sudo docker compose exec qthclock /app/qthclock -config /data/config.json -reset-password`, then set a new one in the browser.
+
+Wavelog and DX Hunter often use self-signed certificates. With "Accept a self-signed certificate" ticked, QTHClock remembers the certificate it sees the first time and refuses any other afterwards (like SSH does), rather than accepting anything; saving the plugin settings again trusts a new one. The plugin form warns if an address is plain `http://`, because the key would cross the network unencrypted.
 
 **Logs:** `sudo docker compose logs --tail=100 qthclock`  ·  **Connection tests:** `sudo docker compose exec qthclock /app/qthclock -config /data/config.json -check-dxhunter` (or `-check-wavelog`)
 
@@ -75,7 +81,7 @@ make run
 
 On first launch QTHClock asks for your **callsign** and **grid square** (in the terminal if you started it there, otherwise on the web page), then in the browser for spot sources, what to show and any optional plugins. To change them later, use **Settings › Station** and **Settings › Plugins**.
 
-Then open **http://localhost:8073** on the Pi, or **http://&lt;pi-address&gt;:8073** from any computer on your network. The terminal prints both addresses.
+Then open **http://localhost:8073** on the Pi, or **https://&lt;pi-address&gt;:8073** from any computer on your network. The terminal prints both addresses.
 
 ### Other systems
 
@@ -104,7 +110,7 @@ QTHClock is built to run on a screen nobody touches:
 - **Themes:** Dark, Ocean, Slate, Amber, Phosphor, Night (red) and Light, plus character themes: **Hacker** (Matrix green, terminal type, scan lines), **WarGames** (the NORAD big board, with a **DEFCON** readout driven by Kp: quiet sun DEFCON 5, severe storm DEFCON 1), **Synthwave**, **Tron**, **Vintage radio** (walnut and a glowing amber dial), **Solarized**, **Nord** and **High contrast** for reading across the room. Each restyles the map too. Pick one in Settings › Theme, or per screen with `?theme=wargames`.
 - **Distances** are in miles by default; switch to kilometres in Settings › Distances.
 - **The layout fits the screen.** The panels you have switched on are arranged so the map keeps a world-map shape and nothing is squeezed: on a wide wall layout, space weather gets a tall column beside the map; on other screens, "Band openings" and "Space weather" move under the map when that fits better.
-- **You control it from any other device.** Open `http://<pi-address>:8073` on your phone or laptop and change settings there; the monitor updates instantly. Settings are stored on the server (`data/display.json`), not in one browser.
+- **You control it from any other device.** Open `https://<pi-address>:8073` on your phone or laptop and change settings there; the monitor updates instantly. Settings are stored on the server (`data/display.json`), not in one browser.
 - **It updates itself.** After a `git pull` and restart, open screens reload the new version automatically.
 - **Per-screen tweaks** go in the URL and only affect that screen, e.g. `http://localhost:8073/?scale=1.3&preset=balanced`.
 

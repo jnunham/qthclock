@@ -1,5 +1,9 @@
 # QTHClock. Nothing here needs editing: setup happens in the browser.
-# Optional: put QTHCLOCK_PORT=8073 (or another port) in a .env file next to this.
+# Optional, in a .env file next to this:
+#   QTHCLOCK_PORT=8073              another port
+#   QTHCLOCK_TLS_NAMES=192.168.1.50 this computer's LAN address/name, so the
+#                                   HTTPS certificate matches it
+#   QTHCLOCK_TLS=off                plain HTTP (only behind a reverse proxy doing HTTPS)
 name: qthclock
 services:
   qthclock:
@@ -11,6 +15,8 @@ services:
       - "${QTHCLOCK_PORT:-8073}:8073"
     environment:
       TZ: ${TZ:-UTC}
+      QTHCLOCK_TLS: ${QTHCLOCK_TLS:-auto}
+      QTHCLOCK_TLS_NAMES: ${QTHCLOCK_TLS_NAMES:-}
       QTHCLOCK_UPDATER_URL: http://updater:9300
       QTHCLOCK_UPDATER_TOKEN_FILE: /run/updater/token
     volumes:

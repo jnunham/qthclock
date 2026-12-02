@@ -3,12 +3,12 @@ package logbook
 import (
 	"bytes"
 	"context"
-	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"io"
 	"log"
 	"net/http"
+	"qthclock/internal/pin"
 	"sort"
 	"strconv"
 	"strings"
@@ -31,6 +31,8 @@ type Wavelog struct {
 	Status func(ok bool, msg string)
 	// SkipTLSVerify allows a self-signed certificate on a home server.
 	SkipTLSVerify bool
+	CertSHA256    string          // pinned self-signed certificate; empty = remember the first one seen
+	OnPin         func(fp string) // called when a certificate is first pinned
 
 	client *http.Client
 	lastID int64
@@ -51,7 +53,7 @@ func (w *Wavelog) init() {
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	if w.SkipTLSVerify {
-		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		tr.TLSClientConfig = pin.Config(w.CertSHA256, w.OnPin)
 	}
 	w.client = &http.Client{Timeout: 60 * time.Second, Transport: tr}
 }

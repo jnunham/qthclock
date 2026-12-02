@@ -1,3 +1,4 @@
+import "./auth.js"; // first: lets any request ask for the admin password
 import type { DXHunterState, DXSelection, OnAir, Panel, QSO, ServerConfig, Solar, Spot, UpdateContext } from "./types.js";
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides, type Settings } from "./settings.js";
 import { SpotStore } from "./store.js";

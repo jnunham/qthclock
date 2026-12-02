@@ -13,6 +13,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"qthclock/internal/pin"
 	"strings"
 	"time"
 )
@@ -80,7 +81,9 @@ type Poller struct {
 	URL           string // e.g. https://192.0.2.10:8096
 	Username      string
 	Password      string
-	SkipTLSVerify bool // DX Hunter makes a self-signed certificate
+	SkipTLSVerify bool   // DX Hunter makes a self-signed certificate: pin it instead of verifying a chain
+	CertSHA256    string // pinned certificate; empty = remember the first one seen
+	OnPin         func(fp string)
 	Interval      time.Duration
 	Max           int // spots passed to the display
 	Publish       func(State)
@@ -95,7 +98,7 @@ func (p *Poller) init() {
 	}
 	tr := http.DefaultTransport.(*http.Transport).Clone()
 	if p.SkipTLSVerify {
-		tr.TLSClientConfig = &tls.Config{InsecureSkipVerify: true}
+		tr.TLSClientConfig = pin.Config(p.CertSHA256, p.OnPin)
 	}
 	p.client = &http.Client{Timeout: 20 * time.Second, Transport: tr}
 	if p.Max <= 0 {

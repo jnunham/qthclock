@@ -1,24 +1,10 @@
-import type { Panel, ServerConfig, Spot, UpdateContext } from "../types.js";
-import { bandColor, modeGroup } from "../bands.js";
+import type { Panel, ServerConfig, UpdateContext } from "../types.js";
+import { bandColor } from "../bands.js";
+import { HINT_RADIUS_KM, PATH_BANDS as BANDS, pathEvidence } from "../paths.js";
 import { km } from "../astro.js";
 
 const CONTINENTS = ["NA", "SA", "EU", "AF", "AS", "OC"] as const;
-const BANDS = ["160m", "80m", "40m", "30m", "20m", "17m", "15m", "12m", "10m", "6m"];
-const WINDOW_MS = 15 * 60_000;
 const REFRESH_MS = 60_000;
-
-/** Skimmers count as "near you" only within this distance. */
-const HINT_RADIUS_KM = 800; // ≈ 500 miles
-
-/**
- * Only signals a modest station could plausibly work count as a hint:
- * skimmers with big antennas decode far weaker signals than you can.
- */
-function strongEnough(s: Spot): boolean {
-  if (s.snr == null) return s.src === "cluster"; // a person spotted it, so they heard it fine
-  const m = modeGroup(s.m);
-  return m === "CW" || m === "RTTY" ? s.snr >= 15 : s.snr >= -10;
-}
 
 /**
  * "Band openings": for each band and continent, is there a path from YOUR
@@ -52,28 +38,12 @@ export class Openings implements Panel {
     this.last = ctx.now;
     this.lastActive = active;
 
-    const you = new Map<string, Map<string, Set<string>>>(); // band -> continent -> calls that heard me
-    const hint = new Map<string, Set<string>>();              // band -> continents heard strongly nearby
-    for (const s of ctx.spots) {
-      if (ctx.now - s.t > WINDOW_MS || !s.b) continue;
-      if (s.rel === "me" && s.dc) {
-        const byCont = you.get(s.b) ?? new Map<string, Set<string>>();
-        const calls = byCont.get(s.dc) ?? new Set<string>();
-        calls.add(s.de);
-        byCont.set(s.dc, calls);
-        you.set(s.b, byCont);
-      } else if (s.rel === "near" && s.dxk && (s.dek ?? Infinity) <= HINT_RADIUS_KM && strongEnough(s)) {
-        if (this.cfg.country && s.dxc === this.cfg.country) continue; // your own country says nothing about propagation
-        const set = hint.get(s.b) ?? new Set<string>();
-        set.add(s.dxk);
-        hint.set(s.b, set);
-      }
-    }
+    const ev = pathEvidence(ctx.spots, ctx.now, this.cfg.country).bands;
 
     this.body.innerHTML = `
       <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}</div>
       ${BANDS.map((band) => {
-        const y = you.get(band), h = hint.get(band);
+        const e = ev.get(band), y = e?.you.size ? e.you : undefined, h = e?.hint.size ? e.hint : undefined;
         const cur = active === band ? " cur" : "";
         return `<div class="orow${y || h ? "" : " quiet"}${cur}">
           <span class="chip" style="--c:${bandColor(band)}">${band}</span>

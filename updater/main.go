@@ -1,4 +1,5 @@
-// Command updater keeps a Docker Compose checkout of QTHClock up to date.
+// Command updater keeps a Docker Compose checkout of QTHClock (or DX Hunter)
+// up to date.
 //
 // It runs as its own small container next to QTHClock with the Docker socket
 // and the git checkout mounted. It does exactly one job, on request from
@@ -16,7 +17,6 @@ import (
 	"crypto/subtle"
 	"encoding/hex"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"log"
 	"net/http"
@@ -49,6 +49,7 @@ type Status struct {
 
 type updater struct {
 	repo, branch, service, project string
+	app                            string // name shown in messages
 	token                          string
 	run                            func(ctx context.Context, asRepoOwner bool, name string, args ...string) (string, error)
 
@@ -63,6 +64,7 @@ func main() {
 		branch:  env("UPDATER_BRANCH", "main"),
 		service: env("UPDATER_SERVICE", "qthclock"),
 		project: env("COMPOSE_PROJECT_NAME", "qthclock"),
+		app:     env("UPDATER_APP_NAME", "QTHClock"),
 		st:      Status{State: "idle"},
 	}
 	u.run = u.exec
@@ -271,7 +273,7 @@ func (u *updater) update(ctx context.Context) {
 		fail("failed", err)
 		return
 	} else if dirty != "" {
-		fail("failed", errors.New("files in the QTHClock folder were edited by hand; update with git yourself"))
+		fail("failed", fmt.Errorf("files in the %s folder were edited by hand; update with git yourself", u.app))
 		return
 	}
 	prev, err := u.git(ctx, "rev-parse", "HEAD")
@@ -285,7 +287,7 @@ func (u *updater) update(ctx context.Context) {
 		return
 	}
 	next, _ := u.git(ctx, "rev-parse", "--short=10", "HEAD")
-	step("Rebuilding and restarting QTHClock (" + next + ")")
+	step("Rebuilding and restarting " + u.app + " (" + next + ")")
 	if err := u.compose(ctx); err != nil {
 		u.logf("new version failed: %v", err)
 		step("New version didn't start; going back to the previous one")

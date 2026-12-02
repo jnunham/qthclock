@@ -1,5 +1,6 @@
-import type { Solar } from "./types.js";
-import { sunTimes } from "./astro.js";
+import type { Solar, Spot } from "./types.js";
+import { km, sunTimes } from "./astro.js";
+import { PATH_BANDS, pathEvidence } from "./paths.js";
 
 /**
  * Turns the space-weather numbers into what they mean on the air.
@@ -15,6 +16,8 @@ export interface Row {
   status: string; // short word or two, coloured by level
   level: Level;
   detail: string; // one sentence: what it means on the air
+  /** Optional strip of band chips: "open" (heard you), "hint" (strong DX near you), "" nothing heard. */
+  chips?: { band: string; state: "open" | "hint" | "" }[];
 }
 
 export interface Assessment {
@@ -59,32 +62,55 @@ function xrayLevel(xray?: string): { r: number; text: string } {
 
 const dayName = (t: number) => new Date(t).toLocaleDateString(undefined, { weekday: "long" });
 
-export function assess(s: Solar, home: { lat: number; lon: number } | undefined, now: number): Assessment {
+export interface LiveSpots {
+  spots: Spot[];
+  country?: string; // your DXCC entity, so domestic spots don't count as DX
+}
+
+const bandLabel = (b: string) => b.replace("m", " m");
+const list = (xs: string[]) => xs.length <= 1 ? xs.join("") : xs.slice(0, -1).join(", ") + " and " + xs[xs.length - 1];
+
+function bandsRow(s: Solar, live: (LiveSpots & { now?: number }) | undefined, day: boolean): Row {
+  const ev = live ? pathEvidence(live.spots, live.now!, live.country) : undefined;
+  const open = ev ? PATH_BANDS.filter((b) => ev.bands.has(b)) : [];
+  if (ev && open.length) {
+    const chips = PATH_BANDS.map((band) => {
+      const e = ev.bands.get(band);
+      return { band, state: (e?.you.size ? "open" : e ? "hint" : "") as "open" | "hint" | "" };
+    });
+    const hf = open.filter((b) => b !== "6m");
+    const top = hf[hf.length - 1] ?? open[open.length - 1];
+    const silent = PATH_BANDS.filter((b) => !ev.bands.has(b) && b !== "6m" && PATH_BANDS.indexOf(b) > PATH_BANDS.indexOf(top));
+    const far = Math.max(...open.map((b) => ev.bands.get(b)!.farKm));
+    const youOn = open.filter((b) => ev.bands.get(b)!.you.size);
+    return {
+      key: "bands", title: "Bands open now", level: "good",
+      status: `${open.length} open, up to ${bandLabel(top)}`,
+      chips,
+      detail: `DX is getting through on ${list(open.map(bandLabel))}` +
+        (youOn.length === open.length ? "; you were heard far away on all of them" : youOn.length ? `; you were heard far away on ${list(youOn.map(bandLabel))}` : "") +
+        (far ? `. Longest path ${km(far)}` : "") +
+        (silent.length ? `. Nothing heard above ${bandLabel(top)}` : "") +
+        ". (Spots from the last 15 minutes: stations that heard you, and strong DX heard within 500 miles of you.)",
+    };
+  }
+  // No live evidence: say so, and fall back to the ionosonde, then a solar-flux estimate.
+  const hb = highestBand(s, day);
+  const why = !live ? "" : ev && ev.local > 0 ? "No distant stations heard near you in the last 15 minutes" : "No spots from skimmers near you yet (is RBN turned on?)";
+  return {
+    key: "bands", title: "Bands (estimate)", level: day && hb.mhz < 18 ? "fair" : "good",
+    status: `Likely up to ${hb.band}`,
+    detail: (why ? why + ", so this is " : "This is ") + `an estimate: bands up to ${hb.band} should carry DX ${day ? "today" : "tonight"} (${hb.source}). Treat it as a rough guide; real spots replace it as soon as there are any.`,
+  };
+}
+
+export function assess(s: Solar, home: { lat: number; lon: number } | undefined, now: number, live?: LiveSpots & { now?: number }): Assessment {
   const day = home ? isDaytime(now, home.lat, home.lon) : true;
   const rows: Row[] = [];
   const kp = s.kp ?? s.kp24?.at(-1)?.kp;
 
-  // 1. How high up the HF spectrum signals will go.
-  const hb = highestBand(s, day);
-  if (day) {
-    const upper: Level = hb.mhz >= 21 ? "good" : hb.mhz >= 18 ? "fair" : "poor";
-    rows.push({
-      key: "upper", title: "Upper bands (15–10 m)", level: upper,
-      status: upper === "good" ? `Open to ${hb.band}` : upper === "fair" ? "Up to 17 m" : `Up to ${hb.band}`,
-      detail: (upper === "good"
-        ? `The ionosphere should carry signals up to ${hb.band}${hb.mhz < 28 ? "; 10 m only on the best paths" : ""}.`
-        : upper === "fair" ? "15–10 m are marginal today; 20 and 17 m are the better bets."
-        : `15–10 m are unlikely to open today; stay on ${hb.band} and lower.`) + ` (${hb.source})`,
-    });
-  } else {
-    // The upper bands closing at night is normal, not a problem.
-    rows.push({
-      key: "upper", title: "Upper bands (15–10 m)", level: "good",
-      status: hb.mhz >= 21 ? `Open to ${hb.band}` : `Night: up to ${hb.band}`,
-      detail: (hb.mhz >= 21 ? `Still open to ${hb.band} after dark.`
-        : `Normal for night-time: ${hb.band} and lower carry the DX until the higher bands reopen after sunrise.`) + ` (${hb.source})`,
-    });
-  }
+  // 1. Which bands are actually open: live spots first, a model only if there are none.
+  rows.push(bandsRow(s, live && { ...live, now }, day));
 
   // 2. Geomagnetic disturbance: fading, flutter, noise, aurora.
   if (kp != null) {
@@ -154,7 +180,7 @@ export function assess(s: Solar, home: { lat: number; lon: number } | undefined,
 
   const now_ = rows.filter((r) => r.key !== "outlook");
   const level: Level = now_.some((r) => r.level === "poor") ? "poor" : now_.some((r) => r.level === "fair") ? "fair" : "good";
-  const problems = now_.filter((r) => r.level !== "good").map((r) => r.title.replace(/ \(.*\)/, "").toLowerCase());
+  const problems = now_.filter((r) => r.level !== "good").map((r) => r.key === "bands" ? "upper bands weak" : r.title.replace(/ \(.*\)/, "").toLowerCase());
   const headline = level === "good" ? "Normal conditions"
     : `${level === "poor" ? "Disturbed" : "Some trouble"}: ${problems.join(", ")}`;
   return { level, headline, rows };

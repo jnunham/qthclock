@@ -402,6 +402,10 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .sw-row.good { border-color: var(--good); } .sw-row.good .st { color: var(--good); }
 .sw-row.fair { border-color: var(--fair); } .sw-row.fair .st { color: var(--fair); }
 .sw-row.poor { border-color: var(--poor); } .sw-row.poor .st { color: var(--poor); }
+.sw-chips { grid-column: 1 / -1; display: flex; gap: 0.2rem; margin: 0.15rem 0; }
+.sw-chips span { flex: 1; text-align: center; font-size: 0.7rem; padding: 0.05rem 0; border-radius: 0.25rem; border: 1px solid var(--line, #333); color: var(--muted); }
+.sw-chips span.open { background: var(--good); border-color: var(--good); color: #000; font-weight: 700; }
+.sw-chips span.hint { border-color: var(--good); color: var(--good); }
 .sw-nums { font-size: 0.68rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .sw-nums span[title] { cursor: help; }
 .sw-kp svg .fc { opacity: 0.45; }
@@ -491,6 +495,8 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .update-chip { font: inherit; font-size: 0.85rem; cursor: pointer; padding: 0.25rem 0.7rem; border-radius: 0.4rem;
   color: var(--text); background: color-mix(in srgb, var(--accent) 22%, transparent); border: 1px solid var(--accent); }
 .update-card { width: min(36rem, 94vw); max-height: 90vh; overflow-y: auto; }
+.update-chip.busy { cursor: default; opacity: 0.85; }
+.update-card details { margin: 0.4rem 0; }
 .update-card .changes { margin: 0; padding-left: 1.1rem; display: flex; flex-direction: column; gap: 0.3rem; }
 .update-card .changes .small { white-space: nowrap; }
 .update-card .step { color: var(--accent); }
@@ -517,3 +523,5 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 @container (max-height: 30rem) { .sw-charts { display: none; } }
 @container (max-height: 21rem) { .sw-row .d { display: none; } }
 @container (max-height: 14rem) { .sw-nums { display: none; } }
+
+.warn { color: var(--fair); margin: 0; }

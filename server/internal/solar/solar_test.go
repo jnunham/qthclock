@@ -129,4 +129,18 @@ func TestNearestIonosonde(t *testing.T) {
 	if got := nearestIonosonde(rows[:1], 36.7, -76.2, now); got != nil {
 		t.Fatalf("stale station used: %+v", got)
 	}
+	// From Michigan (EN72) with Millstone Hill untrusted (cs 0) and only
+	// far-away stations fresh: none, rather than Brazil or Europe.
+	var mi []ionoRow
+	json.Unmarshal([]byte(`[
+	 {"time":"2026-12-01T19:30:00","cs":0,"mufd":12.9,"station":{"name":"Millstone Hill, MA, USA","latitude":"42.6","longitude":"288.5"}},
+	 {"time":"2026-12-01T19:30:00","cs":100,"mufd":30,"station":{"name":"Boa Vista, Brazil","latitude":"2.8","longitude":"299.3"}}]`), &mi)
+	if got := nearestIonosonde(mi, 42.9, -83.5, now); got != nil {
+		t.Fatalf("far or untrusted station used: %+v", got)
+	}
+	// Second tier: a 2-hour-old, confidence-50 reading nearby beats nothing.
+	mi[0].CS, mi[0].Time = 50, "2026-12-01T17:40:00"
+	if got := nearestIonosonde(mi, 42.9, -83.5, now); got == nil || got.CS != 50 || got.AgeMin != 120 {
+		t.Fatalf("second tier: %+v", got)
+	}
 }

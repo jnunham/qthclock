@@ -21,9 +21,23 @@ interface Arc { coords: LonLat[]; color: string; op: number }
 interface Dot { lon: number; lat: number; color: string; op: number; call: string; grid?: string; spot: Spot }
 
 /** What the map draws: a line from my QTH to each station hearing me, and a dot where it is. */
+// Great-circle lines are the same every redraw for a station that hasn't
+// moved: work each out once (the trig adds up with thousands of spots).
+const arcCache = new Map<string, LonLat[]>();
+function arcTo(home: { lat: number; lon: number }, lat: number, lon: number): LonLat[] {
+  const key = `${home.lat},${home.lon}|${lat},${lon}`;
+  let a = arcCache.get(key);
+  if (!a) {
+    if (arcCache.size > 5000) arcCache.clear();
+    a = greatCircle(home.lat, home.lon, lat, lon, 32);
+    arcCache.set(key, a);
+  }
+  return a;
+}
+
 function buildGeometry(spots: Spot[], now: number, maxAgeMin: number, arcs: boolean, home?: { lat: number; lon: number }, activeBand?: string) {
   const span = maxAgeMin * 60_000;
-  const lines: Arc[] = [];
+  const lines = new Map<string, Arc>(); // one line per station and band
   const dots = new Map<string, Dot>();
   for (const s of spots) {
     if (s.rel !== "me") continue;
@@ -33,11 +47,13 @@ function buildGeometry(spots: Spot[], now: number, maxAgeMin: number, arcs: bool
     const far = { call: s.de, lat: s.dela, lon: s.delo, grid: s.deg };
     if (far.lat == null || far.lon == null) continue;
     if (!dots.has(far.call)) dots.set(far.call, { lon: far.lon, lat: far.lat, color, op, call: far.call, grid: far.grid, spot: s });
-    if (arcs && home && lines.length < MAX_ARCS) {
-      lines.push({ coords: greatCircle(home.lat, home.lon, far.lat, far.lon, 32), color, op: op * 0.8 });
+    const key = far.call + "|" + s.b;
+    const prev = lines.get(key);
+    if (arcs && home && (prev || lines.size < MAX_ARCS) && (!prev || prev.op < op * 0.8)) {
+      lines.set(key, { coords: arcTo(home, far.lat, far.lon), color, op: op * 0.8 });
     }
   }
-  return { lines, dots: [...dots.values()] };
+  return { lines: [...lines.values()], dots: [...dots.values()] };
 }
 
 /**
@@ -231,20 +247,42 @@ export class WorldMap implements Panel {
       }
     }
 
-    const path = (coords: LonLat[]) => {
-      c.beginPath();
+    // Adds a line to the current path (callers stroke many at once).
+    const trace = (coords: LonLat[]) => {
       coords.forEach(([lo, la], i) => {
         const prev = i ? P.rel(coords[i - 1][0]) : P.rel(lo);
         if (i === 0 || Math.abs(P.rel(lo) - prev) > 180) c.moveTo(P.Xw(lo), P.Y(la)); else c.lineTo(P.Xw(lo), P.Y(la));
       });
+    };
+    const path = (coords: LonLat[]) => {
+      c.beginPath();
+      trace(coords);
       c.stroke();
+    };
+    // Group by colour and (rounded) brightness: one canvas call per group
+    // instead of one per line or dot, which is what made redraws slow.
+    const groups = <T extends { color: string; op: number }>(items: T[]) => {
+      const m = new Map<string, { color: string; op: number; items: T[] }>();
+      for (const it of items) {
+        const op = Math.round(it.op * 10) / 10;
+        const key = it.color + "|" + op;
+        let g = m.get(key);
+        if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
+        g.items.push(it);
+      }
+      return [...m.values()];
     };
 
     const home = this.cfg.lat != null && this.cfg.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
     const g = buildGeometry(ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
     c.lineWidth = 1.05 * f;
     c.lineCap = "round";
-    for (const l of g.lines) { c.strokeStyle = l.color; c.globalAlpha = l.op; path(l.coords); }
+    for (const grp of groups(g.lines)) {
+      c.strokeStyle = grp.color; c.globalAlpha = grp.op;
+      c.beginPath();
+      for (const l of grp.items) trace(l.coords);
+      c.stroke();
+    }
     // A fine dashed line to a station you clicked.
     if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
       c.globalAlpha = 0.85; c.strokeStyle = accent; c.lineWidth = 1.4 * f;
@@ -253,12 +291,18 @@ export class WorldMap implements Panel {
       c.setLineDash([]);
     }
     this.hit = [];
-    for (const d of g.dots) {
-      const x = P.Xw(d.lon), y = P.Y(d.lat);
-      this.hit.push({ x, y, d });
-      c.globalAlpha = d.op;
-      c.beginPath(); c.arc(x, y, 3.5 * f, 0, Math.PI * 2);
-      c.fillStyle = d.color; c.fill(); c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8; c.stroke();
+    const r = 3.5 * f;
+    c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8;
+    for (const grp of groups(g.dots)) {
+      c.globalAlpha = grp.op; c.fillStyle = grp.color;
+      c.beginPath();
+      for (const d of grp.items) {
+        const x = P.Xw(d.lon), y = P.Y(d.lat);
+        this.hit.push({ x, y, d });
+        c.moveTo(x + r, y);
+        c.arc(x, y, r, 0, Math.PI * 2);
+      }
+      c.fill(); c.stroke();
     }
     c.globalAlpha = 1;
     // DXCC you still need (DX Hunter): a gold diamond with the call, so a

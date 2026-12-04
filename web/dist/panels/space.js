@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import { km } from "../astro.js";
 import { assess } from "../conditions.js";
 /** Geomagnetic status words, from Kp. */
@@ -119,7 +120,7 @@ export class SpaceWeather {
         if (this.last[part] === html)
             return;
         this.last[part] = html;
-        this.parts[part].innerHTML = html;
+        morph(this.parts[part], html);
     }
 }
 /**

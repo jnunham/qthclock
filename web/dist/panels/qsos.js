@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import { bandColor } from "../bands.js";
 import { hhmm } from "../astro.js";
 /** Your most recent QSOs, from Wavelog. */
@@ -16,12 +17,12 @@ export class QSOPanel {
         const wl = ctx.wavelog;
         const wlError = wl && !wl.ok && wl.error ? `<div class="wlerror" title="Settings › Plugins › Wavelog › Test shows details">Wavelog: ${esc(wl.error)}</div>` : "";
         if (!ctx.qsos.length) {
-            this.list.innerHTML = wlError + `<div class="muted hint">${this.cfg.wavelog
+            morph(this.list, wlError + `<div class="muted hint">${this.cfg.wavelog
                 ? wl?.ok ? "No QSOs in Wavelog yet." : wlError ? "" : "Connecting to Wavelog…"
-                : "Turn on the Wavelog plugin in Settings (⚙ › Plugins) to show your latest QSOs here."}</div>`;
+                : "Turn on the Wavelog plugin in Settings (⚙ › Plugins) to show your latest QSOs here."}</div>`);
             return;
         }
-        this.list.innerHTML = `<table><tbody>${ctx.qsos.slice(0, 6).map((q) => `
+        morph(this.list, `<table><tbody>${ctx.qsos.slice(0, 6).map((q) => `
       <tr title="${[q.name, q.country, q.grid, `via ${q.src}`].filter(Boolean).join(" · ")}">
         <td class="muted">${hhmm(new Date(q.t))}</td>
         <td class="call">${q.call}</td>
@@ -30,7 +31,7 @@ export class QSOPanel {
         <td class="num muted">${q.sent ?? ""}</td>
         <td class="num">${q.rcvd ?? ""}</td>
         <td class="muted name">${q.name || q.country || ""}</td>
-      </tr>`).join("")}</tbody></table>` + wlError;
+      </tr>`).join("")}</tbody></table>` + wlError);
     }
 }
 function esc(s) {

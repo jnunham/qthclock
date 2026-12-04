@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import { BANDS, bandColor, modeGroup } from "../bands.js";
 import { km } from "../astro.js";
 /**
@@ -66,10 +67,10 @@ export class BandSummary {
             if (!far || s.km > far.km)
                 far = s;
         }
-        farEl.innerHTML = far
+        morph(farEl, far
             ? `<span class="muted">Farthest${ctx.active ? ` on ${far.b}` : ""}:</span> <b>${this.rel === "me" ? far.de : far.dx}</b>
          ${km(far.km)} <span class="muted">· ${far.b} ${far.m}${far.snr != null ? ` · ${far.snr > 0 ? "+" : ""}${far.snr} dB` : ""}${far.dxc && this.rel === "here" ? ` · ${far.dxc}` : ""}</span>`
-            : "";
+            : "");
         const stations = new Set([...latest.values()].map((s) => (this.rel === "me" ? s.de : s.dx)));
         this.el.querySelector(".count").textContent = stations.size ? `${stations.size} stations` : "";
         this.select = (s) => {
@@ -84,12 +85,12 @@ export class BandSummary {
             }
         };
         if (!per.size) {
-            this.body.innerHTML = `<div class="muted hint">${this.emptyHint}</div>`;
+            morph(this.body, `<div class="muted hint">${this.emptyHint}</div>`);
             return;
         }
         const max = Math.max(...[...per.values()].map((b) => b.n));
         this.rows.clear();
-        this.body.innerHTML = BANDS.filter((b) => per.has(b)).map((band) => {
+        morph(this.body, BANDS.filter((b) => per.has(b)).map((band) => {
             const b = per.get(band);
             if (b.far)
                 this.rows.set(band, b.far);
@@ -109,7 +110,7 @@ export class BandSummary {
         <span class="n avg">${avgs || '<span class="muted">—</span>'}</span>
         <span class="far">${farCall ? `<b>${farCall}</b> <span class="muted">${km(b.far.km)}</span>` : ""}</span>
       </div>`;
-        }).join("");
+        }).join(""));
     }
 }
 /** Rough "how good is this report" by mode: FT8/FT4 SNR vs RBN CW/RTTY SNR. */

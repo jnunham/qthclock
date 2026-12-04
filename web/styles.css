@@ -525,3 +525,35 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 @container (max-height: 14rem) { .sw-nums { display: none; } }
 
 .warn { color: var(--fair); margin: 0; }
+
+/* Smooth updates: a panel redrawing can't make the browser re-lay-out the
+   rest of the page (or the map), which is what stutters on a Raspberry Pi. */
+.panel {
+  contain: layout style;
+}
+#map-wrap {
+  contain: layout paint;
+}
+
+/* Light effects (Raspberry Pi, or ?effects=light): themes keep their colours,
+   but no glows, overlays or blinking, which make every repaint costlier on
+   slow hardware. The Night theme keeps its red map: that one's functional. */
+:root[data-effects="light"] *,
+:root[data-effects="light"] *::before,
+:root[data-effects="light"] *::after {
+  text-shadow: none !important;
+  animation: none !important;
+}
+:root[data-effects="light"] .panel,
+:root[data-effects="light"] #topbar,
+:root[data-effects="light"] .dot.ok,
+:root[data-effects="light"] .pill i {
+  box-shadow: none !important;
+}
+:root[data-effects="light"] body::after,
+:root[data-effects="light"] body::before {
+  display: none !important;
+}
+:root[data-effects="light"]:not([data-theme="night"]) #map canvas {
+  filter: none !important;
+}

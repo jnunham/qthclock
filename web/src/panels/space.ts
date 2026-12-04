@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import type { KpPoint, Panel, ServerConfig, Solar, UpdateContext } from "../types.js";
 import { km } from "../astro.js";
 import { assess } from "../conditions.js";
@@ -122,7 +123,7 @@ export class SpaceWeather implements Panel {
   private set(part: "verdict" | "rows" | "nums" | "kp" | "cap", html: string) {
     if (this.last[part] === html) return;
     this.last[part] = html;
-    this.parts[part].innerHTML = html;
+    morph(this.parts[part], html);
   }
 }
 

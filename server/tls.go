@@ -30,6 +30,9 @@ import (
 //   - A certificate is created on first start (data/tls/), self-signed, for
 //     this computer's names and addresses. Browsers warn about it once; after
 //     you accept it, everything (logins, API keys) is encrypted on the wire.
+//     It is kept across updates and restarts (it's only remade when it nears
+//     expiry or QTHCLOCK_TLS_NAMES gains a name), so the warning doesn't
+//     come back.
 //   - Your own certificate (e.g. from mkcert or Let's Encrypt) can replace it:
 //     put cert.pem and key.pem in data/tls/ and delete data/tls/generated.
 //   - QTHCLOCK_TLS=off turns it off (behind a reverse proxy that does HTTPS).
@@ -48,17 +51,59 @@ func tlsEnabled(cfg Config) bool {
 	return v != "off" && v != "false" && v != "0" && v != "no"
 }
 
+// tlsNames lists every name the generated certificate is made for.
 func tlsNames() []string {
-	names := []string{"localhost", "127.0.0.1", "::1"}
+	names := requiredNames(false)
 	if h, err := os.Hostname(); err == nil && h != "" {
 		names = append(names, h, h+".local")
 	}
 	names = append(names, lanIPs()...)
+	slices.Sort(names)
+	return slices.Compact(names)
+}
+
+// requiredNames lists the names an existing generated certificate must still
+// cover to be kept. Inside a container the hostname and addresses are the
+// container's own and change every time it is recreated (every update), so
+// they don't count there: remaking the certificate for them would throw away
+// the exception every browser saved, and a kiosk display would sit on a
+// certificate warning instead of reloading. On a plain computer they're real
+// names people browse to, so they do count.
+func requiredNames(withHost bool) []string {
+	names := []string{"localhost", "127.0.0.1", "::1"}
 	for _, n := range strings.FieldsFunc(os.Getenv("QTHCLOCK_TLS_NAMES"), func(r rune) bool { return r == ',' || r == ' ' }) {
 		names = append(names, n)
 	}
-	slices.Sort(names)
-	return slices.Compact(names)
+	if withHost {
+		if h, err := os.Hostname(); err == nil && h != "" {
+			names = append(names, h)
+		}
+		names = append(names, lanIPs()...)
+	}
+	return names
+}
+
+func inContainer() bool {
+	for _, f := range []string{"/.dockerenv", "/run/.containerenv"} {
+		if _, err := os.Stat(f); err == nil {
+			return true
+		}
+	}
+	return false
+}
+
+// certStale reports whether a generated certificate must be remade: it's
+// missing, expiring within 30 days, or doesn't cover a required name.
+func certStale(leaf *x509.Certificate, required []string, now time.Time) bool {
+	if leaf == nil || leaf.NotAfter.Sub(now) < 30*24*time.Hour {
+		return true
+	}
+	for _, n := range required {
+		if leaf.VerifyHostname(strings.Trim(n, "[]")) != nil {
+			return true
+		}
+	}
+	return false
 }
 
 // loadCert returns the certificate to serve, creating or renewing the
@@ -68,7 +113,6 @@ func loadCert(dataDir string) (tls.Certificate, error) {
 	dir := filepath.Join(dataDir, "tls")
 	certPath, keyPath, marker := filepath.Join(dir, "cert.pem"), filepath.Join(dir, "key.pem"), filepath.Join(dir, "generated")
 	names := tlsNames()
-	want := strings.Join(names, ",")
 	_, mErr := os.Stat(marker)
 	generated := mErr == nil
 	cert, err := tls.LoadX509KeyPair(certPath, keyPath)
@@ -77,8 +121,7 @@ func loadCert(dataDir string) (tls.Certificate, error) {
 	}
 	stale := err != nil
 	if err == nil && generated {
-		had, _ := os.ReadFile(marker)
-		stale = string(had) != want || cert.Leaf == nil || time.Until(cert.Leaf.NotAfter) < 30*24*time.Hour
+		stale = certStale(cert.Leaf, requiredNames(!inContainer()), time.Now())
 	}
 	if err != nil && !generated {
 		if _, statErr := os.Stat(certPath); statErr == nil {
@@ -99,7 +142,7 @@ func loadCert(dataDir string) (tls.Certificate, error) {
 		if err := os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: cert.Certificate[0]}), 0o644); err != nil {
 			return cert, err
 		}
-		os.WriteFile(marker, []byte(want), 0o644)
+		os.WriteFile(marker, []byte(strings.Join(names, ",")), 0o644)
 		log.Printf("https: created a certificate for %s", strings.Join(names, ", "))
 	}
 	sum := sha256.Sum256(cert.Certificate[0])

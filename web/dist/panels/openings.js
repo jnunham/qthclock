@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import { bandColor } from "../bands.js";
 import { HINT_RADIUS_KM, PATH_BANDS as BANDS, pathEvidence } from "../paths.js";
 import { km } from "../astro.js";
@@ -36,7 +37,7 @@ export class Openings {
         this.last = ctx.now;
         this.lastActive = active;
         const ev = pathEvidence(ctx.spots, ctx.now, this.cfg.country).bands;
-        this.body.innerHTML = `
+        morph(this.body, `
       <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}</div>
       ${BANDS.map((band) => {
             const e = ev.get(band), y = e?.you.size ? e.you : undefined, h = e?.hint.size ? e.hint : undefined;
@@ -52,7 +53,7 @@ export class Openings {
                 return `<span class="cell"></span>`;
             }).join("")}
         </div>`;
-        }).join("")}`;
+        }).join("")}`);
     }
 }
 //# sourceMappingURL=openings.js.map

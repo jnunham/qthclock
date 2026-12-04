@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import { bandColor } from "../bands.js";
 /** A needed station counts as "new" (highlighted) for this long after it's first seen. */
 const NEW_MS = 3 * 60_000;
@@ -28,19 +29,19 @@ export class NeededPanel {
         const n = d?.ok ? d.total ?? d.spots?.length ?? 0 : 0;
         src.textContent = [d?.profile, n ? `${n} on air` : ""].filter(Boolean).join(" · ");
         if (!d || d.off || (!d.ok && !d.error)) {
-            this.head.innerHTML = "";
-            this.body.innerHTML = `<div class="muted hint">${this.cfg.dxhunter
+            morph(this.head, "");
+            morph(this.body, `<div class="muted hint">${this.cfg.dxhunter
                 ? "Connecting to DX Hunter…"
-                : "Turn on the DX Hunter plugin in Settings (⚙ › Plugins) to see the DXCC you still need here."}</div>`;
+                : "Turn on the DX Hunter plugin in Settings (⚙ › Plugins) to see the DXCC you still need here."}</div>`);
             return;
         }
         if (!d.ok) {
-            this.head.innerHTML = "";
-            this.body.innerHTML = `<div class="wlerror" title="Settings › Plugins › DX Hunter › Test shows details">DX Hunter: ${esc(d.error ?? "")}</div>`;
+            morph(this.head, "");
+            morph(this.body, `<div class="wlerror" title="Settings › Plugins › DX Hunter › Test shows details">DX Hunter: ${esc(d.error ?? "")}</div>`);
             return;
         }
         const st = d.stats;
-        this.head.innerHTML = st
+        morph(this.head, st
             ? `<div class="dxbar" title="${st.confirmed} confirmed of the first 100 DXCC entities">
            <div class="fill" style="width:${Math.min(100, st.confirmed)}%"></div>
          </div>
@@ -49,7 +50,7 @@ export class NeededPanel {
            <span><b>${st.worked}</b> worked</span>
            <span class="muted"><b>${st.atno}</b> never worked</span>
          </div>`
-            : `<div class="muted hint">Waiting for DX Hunter's Wavelog sync${d.sync ? ` (${esc(d.sync)})` : ""}.</div>`;
+            : `<div class="muted hint">Waiting for DX Hunter's Wavelog sync${d.sync ? ` (${esc(d.sync)})` : ""}.</div>`);
         const spots = d.spots ?? [];
         // Remember when each needed call/band first appeared, to highlight new ones.
         const keep = new Set();
@@ -65,9 +66,9 @@ export class NeededPanel {
             if (!keep.has(k))
                 this.firstSeen.delete(k);
         if (!spots.length) {
-            this.body.innerHTML = `<div class="muted hint">${st
+            morph(this.body, `<div class="muted hint">${st
                 ? "No needed DXCC on the air right now."
-                : "Award hunting starts once Wavelog has synced."}</div>`;
+                : "Award hunting starts once Wavelog has synced."}</div>`);
             return;
         }
         const rows = spots.slice(0, ROWS).map((s) => {
@@ -86,7 +87,7 @@ export class NeededPanel {
         <td class="num muted">${age(ctx.now - s.t)}</td>
       </tr>`;
         }).join("");
-        this.body.innerHTML = `<table><tbody>${rows}</tbody></table>`;
+        morph(this.body, `<table><tbody>${rows}</tbody></table>`);
         this.body.querySelectorAll("tr[data-call]").forEach((tr) => {
             const s = spots.find((x) => x.call === tr.dataset.call);
             if (s?.lat == null || s.lon == null)

@@ -47,7 +47,19 @@ function onAirFrom(spots: Spot[], now: number): OnAir | undefined {
   return best && { band: best.band, mode: best.mode, last: best.last, count: best.count };
 }
 
+// On a Raspberry Pi (or any ARM Linux browser), skip the purely decorative
+// effects some themes use (glows, scanline overlay, blinking cursors, glow
+// around the map): each makes every repaint costlier there. ?effects=full
+// keeps them; ?effects=light drops them anywhere.
+function lowPowerDisplay(): boolean {
+  const want = new URLSearchParams(location.search).get("effects");
+  if (want === "full") return false;
+  if (want === "light") return true;
+  return /Linux (aarch64|armv\d)/i.test(navigator.userAgent) || /Raspbian/i.test(navigator.userAgent);
+}
+
 async function main() {
+  if (lowPowerDisplay()) document.documentElement.dataset.effects = "light";
   (window as unknown as { qthclockStarted: boolean }).qthclockStarted = true;
   try { sessionStorage.removeItem("qthclockRetry"); } catch { /* ignore */ }
   const cfg: ServerConfig = await fetch("api/config").then((r) => r.json());
@@ -118,7 +130,7 @@ async function main() {
     shared = s;
     settings = { ...shared, ...overrides };
     applyLayout();
-    tick(true);
+    refresh();
   };
 
   /** Save a settings change: shared with every screen, except this screen's URL overrides. */
@@ -137,7 +149,7 @@ async function main() {
     solar: (s) => (solar = s),
     qsos: (q) => {
       qsos = q;
-      tick(true);
+      refresh();
     },
     wavelog: (w) => {
       wavelog = w;
@@ -146,7 +158,7 @@ async function main() {
         cfg.wavelog = on;
         applyLayout();
       }
-      tick(true);
+      refresh();
     },
     dxhunter: (d) => {
       dxhunter = d;
@@ -157,7 +169,7 @@ async function main() {
         if (legendNeed) legendNeed.hidden = !on;
         applyLayout();
       }
-      tick(true);
+      refresh();
     },
     settings: (s) => {
       // Another screen (e.g. your phone) changed the settings.
@@ -176,7 +188,7 @@ async function main() {
 
   const select = (sel: DXSelection | undefined) => {
     manual = sel ? { sel: { ...sel, reason: "manual" }, at: Date.now() } : undefined;
-    tick(true);
+    refresh();
   };
 
   // Calm display: the clock ticks every second; the map and panels redraw
@@ -216,16 +228,46 @@ async function main() {
       now, spots, allCount: store.size, ratePerMin: store.ratePerMin,
       solar, connected, dx, select, qsos, wavelog, dxhunter, onAir, active,
     };
-    for (const p of slow ? [topbar, ...panels] : [topbar]) {
-      if (p.el.hidden) continue;
-      try {
-        p.update(ctx);
-      } catch (e) {
-        console.error("panel update failed", e);
+    run(topbar, ctx); // the clock: small, every second
+    if (slow) {
+      lastSlow = now;
+      // The rest one panel per animation frame (see drain), newest data wins.
+      pending = { ctx, queue: panels.filter((p) => !p.el.hidden) };
+      if (!draining) {
+        draining = true;
+        requestAnimationFrame(drain);
       }
     }
-    if (slow) lastSlow = now;
   };
+  // Smooth display, even on a Raspberry Pi: redrawing every panel in one go
+  // blocks the screen long enough to see it stutter. Panels are drawn one
+  // per frame instead (several if they're quick), so the browser can paint
+  // in between, and morph() (dom.ts) only touches what changed.
+  let pending: { ctx: UpdateContext; queue: Panel[] } | undefined;
+  let draining = false;
+  function run(p: Panel, ctx: UpdateContext) {
+    if (p.el.hidden) return;
+    try {
+      p.update(ctx);
+    } catch (e) {
+      console.error("panel update failed", e);
+    }
+  }
+  function drain() {
+    const start = performance.now();
+    while (pending?.queue.length) {
+      run(pending.queue.shift()!, pending.ctx);
+      if (performance.now() - start > 6) break;
+    }
+    if (pending?.queue.length) requestAnimationFrame(drain);
+    else draining = false;
+  }
+  // Several things arriving together (QSOs, DX Hunter, a click) make one
+  // redraw, not several back to back.
+  let soon = 0;
+  function refresh() {
+    if (!soon) soon = window.setTimeout(() => { soon = 0; tick(true); }, 120);
+  }
   setInterval(() => tick(), 250);
   tick(true);
 }

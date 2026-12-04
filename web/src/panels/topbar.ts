@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import type { Panel, ServerConfig, Solar, UpdateContext } from "../types.js";
 import type { Settings } from "../settings.js";
 import { bandColor } from "../bands.js";
@@ -45,7 +46,7 @@ export class TopBar implements Panel {
     const d = new Date(ctx.now);
     const clockEl = this.el.querySelector<HTMLElement>(".clock")!;
     clockEl.hidden = !s.show.clock;
-    this.utc.innerHTML = `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}<span class="sec">:${pad(d.getUTCSeconds())}</span> <span class="z">UTC</span>`;
+    morph(this.utc, `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}<span class="sec">:${pad(d.getUTCSeconds())}</span> <span class="z">UTC</span>`);
     this.local.textContent =
       d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) +
       " · local " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
@@ -54,14 +55,14 @@ export class TopBar implements Panel {
     const o = ctx.onAir;
     if (o) {
       const mins = Math.floor((ctx.now - o.last) / 60000);
-      this.radio.innerHTML = `
+      morph(this.radio, `
         <span class="onair-label">ON AIR</span>
         <span class="band" style="--c:${bandColor(o.band)}">${o.band}</span>
         <span class="rmode">${o.mode}</span>
-        <span class="rfreq muted">${mins < 1 ? "spotted just now" : `last spot ${mins} min ago`}</span>`;
+        <span class="rfreq muted">${mins < 1 ? "spotted just now" : `last spot ${mins} min ago`}</span>`);
       this.radio.title = `${o.count} spots of you on ${o.band} ${o.mode} in the last 10 minutes`;
     } else {
-      this.radio.innerHTML = `<span class="muted">Not spotted in the last 10 min</span>`;
+      morph(this.radio, `<span class="muted">Not spotted in the last 10 min</span>`);
       this.radio.title = "The band and mode here come from PSK Reporter / RBN stations hearing you";
     }
     // DXCC you need, on the air now (DX Hunter): count + the newest one.
@@ -70,10 +71,10 @@ export class TopBar implements Panel {
     if (need.length) {
       const n = need[0];
       const total = ctx.dxhunter?.total ?? need.length;
-      this.needed.innerHTML = `<span class="onair-label">NEED</span>
+      morph(this.needed, `<span class="onair-label">NEED</span>
         <span class="ncall">${n.call}</span>
         <span class="band" style="--c:${bandColor(n.b)}">${n.b}</span>
-        <span class="muted">${n.m}${total > 1 ? ` · +${total - 1} more` : ""}</span>`;
+        <span class="muted">${n.m}${total > 1 ? ` · +${total - 1} more` : ""}</span>`);
       this.needed.title = `${n.entity} · ${n.f.toFixed(1)} kHz · ${ctx.dxhunter?.profile ?? "needed"} (DX Hunter)`;
     }
     // WarGames theme: the geomagnetic field as a DEFCON level (shown by CSS
@@ -83,16 +84,16 @@ export class TopBar implements Panel {
     const defcon = `<span class="dlabel">DEFCON</span><span class="dlevel">${level}</span>`;
     if (this.defcon.dataset.level !== String(level)) {
       this.defcon.dataset.level = String(level);
-      this.defcon.innerHTML = defcon;
+      morph(this.defcon, defcon);
     }
     this.defcon.title = `WarGames theme: DEFCON ${level} from Kp ${kp?.toFixed(2) ?? "?"}`;
     this.solar.hidden = !s.show.solar;
-    this.solar.innerHTML = renderSolar(ctx.solar);
+    morph(this.solar, renderSolar(ctx.solar));
 
-    this.status.innerHTML = `
+    morph(this.status, `
       <span class="dot ${ctx.connected ? "ok" : "bad"}"></span>
       <span>${ctx.connected ? "Live" : "Reconnecting…"}</span>
-      <span class="muted">${count(ctx, "me")} stations hear you</span>`;
+      <span class="muted">${count(ctx, "me")} stations hear you</span>`);
   }
 }
 

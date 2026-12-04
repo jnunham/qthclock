@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import type { Panel, ServerConfig, UpdateContext } from "../types.js";
 import { approxLocal, bearing, distanceKm, hhmm, km, sunTimes } from "../astro.js";
 
@@ -58,7 +59,7 @@ export class DeDx implements Panel {
         ${path}${heard}`;
     }
 
-    this.el.innerHTML = `
+    morph(this.el, `
       <div class="col">
         <h2>DE</h2>
         <div class="big">${cfg.callsign || "NOCALL"}</div>
@@ -68,8 +69,11 @@ export class DeDx implements Panel {
         <h2>DX ${dx?.reason === "last" ? '<span class="autobadge">last QSO</span>' : ""} ${dx?.reason === "manual" ? '<button class="clear" title="Clear">✕</button>' : ""}</h2>
         <div class="big">${dx ? dx.call : "—"}</div>
         ${dxHtml}
-      </div>`;
-    this.el.querySelector(".clear")?.addEventListener("click", () => ctx.select(undefined));
+      </div>`);
+    // Assigned (not added) each update: morph() keeps the button, so adding
+    // a listener every time would stack them up.
+    const clear = this.el.querySelector<HTMLButtonElement>(".clear");
+    if (clear) clear.onclick = () => ctx.select(undefined);
   }
 }
 

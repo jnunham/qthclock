@@ -1,3 +1,4 @@
+import { morph } from "../dom.js";
 import type { Panel, Spot, UpdateContext } from "../types.js";
 import { BANDS, bandColor, modeGroup } from "../bands.js";
 import { km } from "../astro.js";
@@ -60,11 +61,11 @@ export class BandSummary implements Panel {
       if (s.km == null || (ctx.active && s.b !== ctx.active.band)) continue;
       if (!far || s.km > far.km!) far = s;
     }
-    farEl.innerHTML = far
+    morph(farEl, far
       ? `<span class="muted">Farthest${ctx.active ? ` on ${far.b}` : ""}:</span> <b>${this.rel === "me" ? far.de : far.dx}</b>
          ${km(far.km!)} <span class="muted">· ${far.b} ${far.m}${far.snr != null ? ` · ${far.snr > 0 ? "+" : ""}${far.snr} dB` : ""}${
            far.dxc && this.rel === "here" ? ` · ${far.dxc}` : ""}</span>`
-      : "";
+      : "");
     const stations = new Set([...latest.values()].map((s) => (this.rel === "me" ? s.de : s.dx)));
     this.el.querySelector(".count")!.textContent = stations.size ? `${stations.size} stations` : "";
 
@@ -81,12 +82,12 @@ export class BandSummary implements Panel {
     };
 
     if (!per.size) {
-      this.body.innerHTML = `<div class="muted hint">${this.emptyHint}</div>`;
+      morph(this.body, `<div class="muted hint">${this.emptyHint}</div>`);
       return;
     }
     const max = Math.max(...[...per.values()].map((b) => b.n));
     this.rows.clear();
-    this.body.innerHTML = BANDS.filter((b) => per.has(b)).map((band) => {
+    morph(this.body, BANDS.filter((b) => per.has(b)).map((band) => {
       const b = per.get(band)!;
       if (b.far) this.rows.set(band, b.far);
       const farCall = b.far ? (this.rel === "me" ? b.far.de : b.far.dx) : "";
@@ -105,7 +106,7 @@ export class BandSummary implements Panel {
         <span class="n avg">${avgs || '<span class="muted">—</span>'}</span>
         <span class="far">${farCall ? `<b>${farCall}</b> <span class="muted">${km(b.far!.km!)}</span>` : ""}</span>
       </div>`;
-    }).join("");
+    }).join(""));
   }
 }
 

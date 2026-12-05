@@ -145,6 +145,22 @@
 :root[data-theme="vintage"] .panel { border-color: #6b4a2a; box-shadow: inset 0 1px 0 rgba(255, 220, 160, 0.08); }
 :root[data-theme="vintage"] #topbar .utc { color: #ffb547; text-shadow: 0 0 0.6rem rgba(255, 170, 60, 0.6); font-family: var(--mono); }
 
+/* Classic: made to go with the Classic wall map. Deep navy panels like a
+   lit wall map's frame, cream text, gold headings and the clock in gold,
+   sky-blue accents. With this theme, Map style "Match theme" draws the
+   Classic map. */
+:root[data-theme="classic"] {
+  --bg: #061529; --panel: #0b2244; --panel-2: #102c55; --line: #1f4677;
+  --text: #f3ecd9; --muted: #a9bad3; --accent: #6cc7f2; --good: #7fdc8a; --fair: #ffd23f; --poor: #ff7b6b;
+  --map-sea: #8fc3e3; --map-land: #e8dcc0; --map-border: rgba(70, 50, 30, 0.6); --map-grid: rgba(20, 60, 100, 0.16); --map-night-alpha: 0.4;
+  --map-coast: rgba(25, 65, 105, 0.65); --map-state: rgba(70, 50, 30, 0.25);
+}
+:root[data-theme="classic"] .panel { border-color: rgba(255, 210, 63, 0.28); box-shadow: inset 0 1px 0 rgba(255, 236, 190, 0.06); }
+:root[data-theme="classic"] .panel h2 { color: #ffd23f; }
+:root[data-theme="classic"] #topbar { background: linear-gradient(180deg, #0e2a52, #0a2042); border-color: rgba(255, 210, 63, 0.28); }
+:root[data-theme="classic"] #topbar .utc { color: #ffd23f; }
+:root[data-theme="classic"] #legend { background: rgba(6, 21, 41, 0.82); }
+
 /* Solarized (dark). */
 :root[data-theme="solarized"] {
   --bg: #002b36; --panel: #073642; --panel-2: #0b3f4d; --line: #1d5563;

@@ -7,6 +7,7 @@ export const THEMES = [
     { id: "hacker", label: "Hacker" }, { id: "wargames", label: "WarGames" }, { id: "synthwave", label: "Synthwave" },
     { id: "tron", label: "Tron" }, { id: "vintage", label: "Vintage radio" }, { id: "solarized", label: "Solarized" },
     { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
+    { id: "classic", label: "Classic (wall map)" },
 ];
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */
 export const SETTINGS_VERSION = 3;

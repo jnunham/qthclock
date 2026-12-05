@@ -150,7 +150,7 @@ export class WorldMap {
         return { k, cLon, X, Xw, Y, rel, left: w / 2 - 180 * k, right: w / 2 + 180 * k };
     }
     drawBase(w, h, dpr, s, P) {
-        const classic = s.map.style === "classic";
+        const classic = s.map.style === "classic" || s.theme === "classic";
         const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}`;
         if (key === this.baseKey)
             return;
@@ -271,7 +271,7 @@ export class WorldMap {
             this.canvas.width = w * dpr;
             this.canvas.height = h * dpr;
         }
-        const classic = s.map.style === "classic";
+        const classic = s.map.style === "classic" || s.theme === "classic";
         if (classic && !this.countries && this.world && ctx.now - this.countriesAsked > 60_000) {
             this.countriesAsked = ctx.now;
             loadCountries().then((k) => { if (k) {

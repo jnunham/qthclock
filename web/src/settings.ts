@@ -3,7 +3,7 @@
 
 export type Preset = "balanced" | "map" | "spots" | "wall";
 export type Theme = "dark" | "ocean" | "slate" | "amber" | "phosphor" | "night" | "light"
-  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast";
+  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast" | "classic";
 export const THEMES: { id: Theme; label: string }[] = [
   { id: "dark", label: "Dark" }, { id: "ocean", label: "Ocean" }, { id: "slate", label: "Slate" },
   { id: "amber", label: "Amber" }, { id: "phosphor", label: "Phosphor" }, { id: "night", label: "Night (red)" },
@@ -11,6 +11,7 @@ export const THEMES: { id: Theme; label: string }[] = [
   { id: "hacker", label: "Hacker" }, { id: "wargames", label: "WarGames" }, { id: "synthwave", label: "Synthwave" },
   { id: "tron", label: "Tron" }, { id: "vintage", label: "Vintage radio" }, { id: "solarized", label: "Solarized" },
   { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
+  { id: "classic", label: "Classic (wall map)" },
 ];
 
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */
@@ -46,7 +47,10 @@ export interface MapView {
   style: MapStyle;
 }
 
-/** "theme": the map follows the colour theme. "classic": a colourful wall-map look. */
+/**
+ * "theme": the map follows the colour theme (the Classic theme's map is the
+ * Classic map). "classic": the colourful wall-map look with any theme.
+ */
 export type MapStyle = "theme" | "classic";
 
 

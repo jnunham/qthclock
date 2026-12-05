@@ -477,7 +477,15 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .needed tr + tr td { border-top: 1px solid color-mix(in srgb, var(--line) 50%, transparent); }
 .needed .call { font-weight: 700; color: var(--fair); }
 .needed .mine { color: var(--good); font-size: 0.7em; vertical-align: middle; }
-.needed .ent { max-width: 11rem; overflow: hidden; text-overflow: ellipsis; }
+/* The country takes whatever width is left and wraps onto a second line if
+   it's long (rows that no longer fit are hidden whole). */
+.needed .ent { width: 100%; white-space: normal; }
+.needed .ent span { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; line-height: 1.15; overflow-wrap: anywhere; }
+.needed { container-type: inline-size; }
+/* Narrow panel (Wall / TV strip): drop the mode, then the age, so call,
+   country and band always fit. */
+@container (max-width: 30rem) { .needed td.mode { display: none; } }
+@container (max-width: 21rem) { .needed td.age { display: none; } }
 .needed .num { text-align: right; }
 .needed tr.new td { background: color-mix(in srgb, var(--fair) 12%, transparent); }
 .needed tr.pick { cursor: pointer; }

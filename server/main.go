@@ -148,6 +148,38 @@ func main() {
 		}
 	}()
 
+	// Country shapes for the Classic map style: optional, fetched after the
+	// outlines, and only once. Without them Classic shows plain land.
+	countriesPath := filepath.Join(cfg.DataDir, "countries.json")
+	go func() {
+		sleep := func(d time.Duration) bool {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(d):
+				return true
+			}
+		}
+		for { // after the outlines: they share the download mirrors
+			if _, err := os.Stat(worldPath); err == nil {
+				break
+			}
+			if !sleep(10 * time.Second) {
+				return
+			}
+		}
+		for attempt, wait := 1, time.Minute; ; attempt, wait = attempt+1, wait*2 {
+			err := geo.EnsureCountries(countriesPath)
+			if err == nil {
+				return
+			}
+			log.Printf("map: couldn't get the country shapes (Classic map shows plain land): %v", err)
+			if attempt == 4 || !sleep(wait) {
+				return
+			}
+		}
+	}()
+
 	st := &station{cfg: cfg, path: *cfgPath, fileDemo: fileDemo, hub: hub, recent: recent, loc: sources.Locator{CTY: cty}, parent: ctx}
 	st.start()
 
@@ -176,6 +208,14 @@ func main() {
 		}
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFile(w, r, worldPath)
+	})
+	mux.HandleFunc("GET /api/countries", func(w http.ResponseWriter, r *http.Request) {
+		if _, err := os.Stat(countriesPath); err != nil {
+			http.Error(w, "country shapes not ready", http.StatusServiceUnavailable)
+			return
+		}
+		w.Header().Set("Cache-Control", "no-cache")
+		http.ServeFile(w, r, countriesPath)
 	})
 	mux.HandleFunc("GET /api/aurora.jpg", func(w http.ResponseWriter, r *http.Request) {
 		img, at := space.Aurora.Get()

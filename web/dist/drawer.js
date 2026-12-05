@@ -56,6 +56,11 @@ export function initDrawer(cfg, get, editStation, set) {
         <button data-mapcenter="home" class="${s.map.center === "home" ? "on" : ""}">Centre on my QTH</button>
         <button data-mapcenter="world" class="${s.map.center === "world" ? "on" : ""}">Centre on world</button>
       </div>
+      <h3>Map style</h3>
+      <div class="seg">
+        <button data-mapstyle="theme" class="${s.map.style !== "classic" ? "on" : ""}">Match theme</button>
+        <button data-mapstyle="classic" class="${s.map.style === "classic" ? "on" : ""}">Classic wall map</button>
+      </div>
 
       <h3>Distances</h3>
       <div class="seg">
@@ -103,6 +108,8 @@ export function initDrawer(cfg, get, editStation, set) {
         }
         else if (t.dataset.mapcenter)
             s.map.center = t.dataset.mapcenter;
+        else if (t.dataset.mapstyle)
+            s.map.style = t.dataset.mapstyle === "classic" ? "classic" : "theme";
         else
             return;
         set(s);

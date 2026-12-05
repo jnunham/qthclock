@@ -30,3 +30,18 @@ export function unpack(p: Packed): World {
     states: (p.states ?? []).map(line),
   };
 }
+
+/** A country's polygons and its colour index (1–7, neighbours differ; 0 unknown). */
+export interface Country { c: number; polys: Line[][] }
+
+/** Country shapes for the Classic map; undefined if the server doesn't have them (yet). */
+export function loadCountries(): Promise<Country[] | undefined> {
+  return fetch("api/countries", { cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : undefined))
+    .then((p: { v?: number; countries?: { c: number; p: number[][][] }[] } | undefined) => {
+      if (!p?.v || !p.countries) return undefined;
+      const line = (a: number[]) => Float32Array.from(a, (v) => v / 100);
+      return p.countries.map((k) => ({ c: k.c, polys: k.p.map((poly) => poly.map(line)) }));
+    })
+    .catch(() => undefined);
+}

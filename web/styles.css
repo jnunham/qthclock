@@ -256,6 +256,8 @@ body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; ov
 /* map legend */
 #legend { position: absolute; right: 0.6rem; top: 0.6rem; z-index: 2; display: flex; gap: 0.9rem; font-size: 0.78rem;
   background: color-mix(in srgb, var(--panel) 80%, transparent); padding: 0.25rem 0.6rem; border-radius: 0.4rem; border: 1px solid var(--line); }
+/* Classic map: the hour ruler runs across the top, so the legend sits below it. */
+#map-wrap.classic-map #legend { top: calc(var(--ruler-h, 0px) + 0.4rem); }
 #legend span { display: flex; align-items: center; gap: 0.35rem; }
 #legend i { width: 0.6rem; height: 0.6rem; border-radius: 50%; display: inline-block; }
 #legend .ln-me { width: 1.4rem; height: 0; border-radius: 0; border-top: 2px solid #a9e34b; }

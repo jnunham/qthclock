@@ -17,4 +17,16 @@ export function unpack(p) {
         states: (p.states ?? []).map(line),
     };
 }
+/** Country shapes for the Classic map; undefined if the server doesn't have them (yet). */
+export function loadCountries() {
+    return fetch("api/countries", { cache: "no-store" })
+        .then((r) => (r.ok ? r.json() : undefined))
+        .then((p) => {
+        if (!p?.v || !p.countries)
+            return undefined;
+        const line = (a) => Float32Array.from(a, (v) => v / 100);
+        return p.countries.map((k) => ({ c: k.c, polys: k.p.map((poly) => poly.map(line)) }));
+    })
+        .catch(() => undefined);
+}
 //# sourceMappingURL=world.js.map

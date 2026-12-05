@@ -66,6 +66,11 @@ export function initDrawer(
         <button data-mapcenter="home" class="${s.map.center === "home" ? "on" : ""}">Centre on my QTH</button>
         <button data-mapcenter="world" class="${s.map.center === "world" ? "on" : ""}">Centre on world</button>
       </div>
+      <h3>Map style</h3>
+      <div class="seg">
+        <button data-mapstyle="theme" class="${s.map.style !== "classic" ? "on" : ""}">Match theme</button>
+        <button data-mapstyle="classic" class="${s.map.style === "classic" ? "on" : ""}">Classic wall map</button>
+      </div>
 
       <h3>Distances</h3>
       <div class="seg">
@@ -105,6 +110,7 @@ export function initDrawer(
       const z = t.dataset.mapzoom;
       s.map.zoom = z === "world" ? 0 : Math.max(0, Math.min(4, s.map.zoom + (z === "in" ? 0.5 : -0.5)));
     } else if (t.dataset.mapcenter) s.map.center = t.dataset.mapcenter as "home" | "world";
+    else if (t.dataset.mapstyle) s.map.style = t.dataset.mapstyle === "classic" ? "classic" : "theme";
     else return;
     set(s);
     keepScroll(render);

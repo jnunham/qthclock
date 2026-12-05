@@ -153,7 +153,7 @@ export class WorldMap implements Panel {
   }
 
   private drawBase(w: number, h: number, dpr: number, s: Settings, P: ReturnType<WorldMap["projection"]>) {
-    const classic = s.map.style === "classic";
+    const classic = s.map.style === "classic" || s.theme === "classic";
     const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}`;
     if (key === this.baseKey) return;
     this.baseKey = key;
@@ -260,7 +260,7 @@ export class WorldMap implements Panel {
       this.canvas.width = w * dpr;
       this.canvas.height = h * dpr;
     }
-    const classic = s.map.style === "classic";
+    const classic = s.map.style === "classic" || s.theme === "classic";
     if (classic && !this.countries && this.world && ctx.now - this.countriesAsked > 60_000) {
       this.countriesAsked = ctx.now;
       loadCountries().then((k) => { if (k) { this.countries = k; this.baseKey = ""; } });

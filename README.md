@@ -115,7 +115,9 @@ QTHClock is built to run on a screen nobody touches:
   - night in steps: civil, nautical and astronomical twilight, then full night;
   - the Sun and Moon where each is overhead, the Moon drawn in its current phase.
 
-  Spots, arcs and everything else work the same. The country shapes are downloaded once (about 3 MB, `data/countries.json`); until then, or offline, Classic shows plain land.
+  Spots, arcs and everything else work the same. The **Classic (wall map)** theme (Settings › Theme) is made to match: deep navy panels, cream text, gold headings and clock. With that theme, Map style *Match theme* draws the Classic map too.
+
+   The country shapes are downloaded once (about 3 MB, `data/countries.json`); until then, or offline, Classic shows plain land.
 - **It's calm.** The clock ticks every second; the map and panels redraw every 5 seconds, and "Band openings" once a minute. Nothing flashes.
 - **Themes:** Dark, Ocean, Slate, Amber, Phosphor, Night (red) and Light, plus character themes: **Hacker** (Matrix green, terminal type, scan lines), **WarGames** (the NORAD big board, with a **DEFCON** readout driven by Kp: quiet sun DEFCON 5, severe storm DEFCON 1), **Synthwave**, **Tron**, **Vintage radio** (walnut and a glowing amber dial), **Solarized**, **Nord** and **High contrast** for reading across the room. Each restyles the map too. Pick one in Settings › Theme, or per screen with `?theme=wargames`.
 - **Distances** are in miles by default; switch to kilometres in Settings › Distances.

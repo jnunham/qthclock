@@ -43,7 +43,11 @@ export interface Settings {
 export interface MapView {
   zoom: number;              // 0 = whole world; each step zooms in further
   center: "world" | "home";  // what to centre on when zoomed in
+  style: MapStyle;
 }
+
+/** "theme": the map follows the colour theme. "classic": a colourful wall-map look. */
+export type MapStyle = "theme" | "classic";
 
 
 export const PRESETS: Record<Preset, { label: string; side: "right" | "bottom" | "none"; size: string }> = {
@@ -62,7 +66,7 @@ export const DEFAULTS: Settings = {
   maxAgeMin: 15,
   sources: { pskr: true, rbn: true, cluster: true, demo: true },
   followRadio: true,
-  map: { zoom: 0, center: "home" },
+  map: { zoom: 0, center: "home", style: "theme" },
   units: "mi",
 };
 
@@ -80,6 +84,7 @@ export function mergeSettings(saved: Partial<Settings> | null | undefined): Sett
   // Settings saved before version 3 may carry a zoom from testing: start
   // from the whole world again.
   if (!saved.v || saved.v < 3) merged.map = { ...d.map };
+  if (merged.map.style !== "classic") merged.map.style = "theme";
   return merged;
 }
 

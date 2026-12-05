@@ -25,7 +25,7 @@ export const DEFAULTS = {
     maxAgeMin: 15,
     sources: { pskr: true, rbn: true, cluster: true, demo: true },
     followRadio: true,
-    map: { zoom: 0, center: "home" },
+    map: { zoom: 0, center: "home", style: "theme" },
     units: "mi",
 };
 /** Fill in anything missing from saved settings with defaults. */
@@ -44,6 +44,8 @@ export function mergeSettings(saved) {
     // from the whole world again.
     if (!saved.v || saved.v < 3)
         merged.map = { ...d.map };
+    if (merged.map.style !== "classic")
+        merged.map.style = "theme";
     return merged;
 }
 export function urlOverrides() {

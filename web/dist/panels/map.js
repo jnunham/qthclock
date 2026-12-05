@@ -1,6 +1,25 @@
 import { bandColor } from "../bands.js";
-import { greatCircle, nightImage } from "../geo.js";
-import { loadWorld } from "../world.js";
+import { greatCircle, moonPosition, nightImage, sunPosition, twilightImage } from "../geo.js";
+import { loadCountries, loadWorld } from "../world.js";
+/**
+ * Classic wall-map look: QTHClock's own pastel palette (not copied from any
+ * commercial map). Index = Natural Earth's MAPCOLOR7, chosen so neighbouring
+ * countries differ; 0 = unknown.
+ */
+const CLASSIC = {
+    countries: ["#e8dcc0", "#f2d48a", "#e9a77f", "#b5d18c", "#eeb0c4", "#c2b0e3", "#f5e9a6", "#9fd0c2"],
+    land: "#e8dcc0",
+    sea: "#8fc3e3",
+    stripe: "rgba(255,255,255,0.13)",
+    grid: "rgba(20,60,100,0.16)",
+    coast: "rgba(25,65,105,0.65)",
+    border: "rgba(70,50,30,0.6)",
+    state: "rgba(70,50,30,0.25)",
+    night: [6, 18, 52],
+    twilight: [0.1, 0.19, 0.28, 0.36],
+};
+/** Military time-zone letters for nominal zones −12…+12 (J is skipped). */
+const ZONE_LETTERS = "YXWVUTSRQPON" + "Z" + "ABCDEFGHIKLM";
 const MAX_ARCS = 1200;
 export const MAX_ZOOM_STEPS = 4;
 /**
@@ -65,6 +84,8 @@ export class WorldMap {
     world;
     hit = [];
     night;
+    countries;
+    countriesAsked = 0; // when we last asked the server for them
     select;
     constructor(el, cfg, settings) {
         this.cfg = cfg;
@@ -129,7 +150,8 @@ export class WorldMap {
         return { k, cLon, X, Xw, Y, rel, left: w / 2 - 180 * k, right: w / 2 + 180 * k };
     }
     drawBase(w, h, dpr, s, P) {
-        const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}`;
+        const classic = s.map.style === "classic";
+        const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}`;
         if (key === this.baseKey)
             return;
         this.baseKey = key;
@@ -138,9 +160,27 @@ export class WorldMap {
         const c = this.base.getContext("2d");
         c.setTransform(dpr, 0, 0, dpr, 0, 0);
         const css = getComputedStyle(document.documentElement);
-        const v = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        const v0 = (name, fallback) => css.getPropertyValue(name).trim() || fallback;
+        // The Classic style swaps the theme's map colours for its own.
+        const classicVar = {
+            "--map-sea": CLASSIC.sea, "--map-grid": CLASSIC.grid, "--map-land": CLASSIC.land,
+            "--map-state": CLASSIC.state, "--map-border": CLASSIC.border, "--map-coast": CLASSIC.coast,
+        };
+        const v = (name, fallback) => (classic && classicVar[name]) || v0(name, fallback);
         c.fillStyle = v("--map-sea", "#0b1622");
         c.fillRect(Math.max(0, P.left), Math.max(0, P.Y(90)), Math.min(w, P.right) - Math.max(0, P.left), Math.min(h, P.Y(-90)) - Math.max(0, P.Y(90)));
+        if (classic) {
+            // Nominal time zones as faint stripes on the oceans (land covers them).
+            c.fillStyle = CLASSIC.stripe;
+            for (let n = -11; n <= 11; n += 2) {
+                for (const shift of P.cLon === 0 ? [0] : [-360, 0, 360]) {
+                    const x0 = P.X(n * 15 - 7.5 + shift), x1 = P.X(n * 15 + 7.5 + shift);
+                    if (x1 < 0 || x0 > w)
+                        continue;
+                    c.fillRect(x0, P.Y(90), x1 - x0, 180 * P.k);
+                }
+            }
+        }
         // Graticule every 30°, under the land.
         c.strokeStyle = v("--map-grid", "rgba(255,255,255,0.05)");
         c.lineWidth = 1;
@@ -203,6 +243,17 @@ export class WorldMap {
         // Line weights grow gently with zoom so detail stays crisp.
         const lw = Math.max(0.6, Math.min(1.6, 0.55 + P.k / 12));
         fillPolys(world.land, v("--map-land", "#1f3247"));
+        if (classic && this.countries) {
+            // One fill per colour: seven canvas calls for the whole world.
+            const byColor = new Map();
+            for (const k of this.countries) {
+                const list = byColor.get(k.c) ?? [];
+                list.push(...k.polys);
+                byColor.set(k.c, list);
+            }
+            for (const [ci, polys] of byColor)
+                fillPolys(polys, CLASSIC.countries[ci] ?? CLASSIC.land);
+        }
         fillPolys(world.lakes, v("--map-sea", "#0b1826"));
         strokeLines(world.states, v("--map-state", "rgba(150,190,230,0.16)"), lw * 0.6);
         strokeLines(world.borders, v("--map-border", "rgba(150,190,230,0.32)"), lw * 0.85);
@@ -220,6 +271,15 @@ export class WorldMap {
             this.canvas.width = w * dpr;
             this.canvas.height = h * dpr;
         }
+        const classic = s.map.style === "classic";
+        if (classic && !this.countries && this.world && ctx.now - this.countriesAsked > 60_000) {
+            this.countriesAsked = ctx.now;
+            loadCountries().then((k) => { if (k) {
+                this.countries = k;
+                this.baseKey = "";
+            } });
+        }
+        this.el.parentElement?.classList.toggle("classic-map", classic);
         const P = this.projection(w, h, s.map);
         this.drawBase(w, h, dpr, s, P);
         const c = this.canvas.getContext("2d");
@@ -247,10 +307,12 @@ export class WorldMap {
         const f = Math.min(2.2, Math.max(1, w / 1600)) * Math.max(0.8, s.scale) * (1 + 0.15 * s.map.zoom);
         if (s.show.grayline) {
             // Smooth gray line: recomputed once a minute, scaled onto the map.
-            if (!this.night || ctx.now - this.night.at > 60_000 || this.night.theme !== s.theme) {
+            const nightKey = s.theme + (classic ? "|classic" : "");
+            if (!this.night || ctx.now - this.night.at > 60_000 || this.night.theme !== nightKey) {
                 const css = getComputedStyle(document.documentElement);
                 const alpha = Number(css.getPropertyValue("--map-night-alpha")) || 0.5;
-                this.night = { img: nightImage(new Date(ctx.now), alpha), at: ctx.now, theme: s.theme };
+                const img = classic ? twilightImage(new Date(ctx.now), CLASSIC.night, CLASSIC.twilight) : nightImage(new Date(ctx.now), alpha);
+                this.night = { img, at: ctx.now, theme: nightKey };
             }
             c.imageSmoothingEnabled = true;
             c.imageSmoothingQuality = "high";
@@ -289,8 +351,18 @@ export class WorldMap {
         };
         const home = this.cfg.lat != null && this.cfg.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
         const g = buildGeometry(ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
-        c.lineWidth = 1.05 * f;
         c.lineCap = "round";
+        if (classic && g.lines.length) {
+            // A soft dark edge keeps band colours readable on the pale map.
+            c.strokeStyle = "rgba(0,20,40,0.16)";
+            c.lineWidth = 2.2 * f;
+            c.globalAlpha = 1;
+            c.beginPath();
+            for (const l of g.lines)
+                trace(l.coords);
+            c.stroke();
+        }
+        c.lineWidth = 1.05 * f;
         for (const grp of groups(g.lines)) {
             c.strokeStyle = grp.color;
             c.globalAlpha = grp.op;
@@ -378,6 +450,8 @@ export class WorldMap {
             }
             label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
         }
+        if (classic)
+            this.drawSky(c, P, ctx.now, f, label);
         // Home: a small dot with a soft halo.
         if (home) {
             const x = P.Xw(home.lon), y = P.Y(home.lat);
@@ -393,6 +467,98 @@ export class WorldMap {
             c.fill();
         }
         c.restore();
+        if (classic)
+            this.drawRuler(c, P, w, ctx.now, f);
+        else
+            this.el.parentElement?.style.removeProperty("--ruler-h");
+    }
+    /** Sun and Moon where each is overhead; the Moon drawn in its current phase. */
+    drawSky(c, P, now, f, label) {
+        const date = new Date(now);
+        const sun = sunPosition(date);
+        let x = P.Xw(sun.lon), y = P.Y(sun.lat), r = 7 * f;
+        c.strokeStyle = "#b07800";
+        c.lineWidth = 1.4 * f;
+        c.beginPath();
+        for (let i = 0; i < 12; i++) {
+            const a = (i * Math.PI) / 6;
+            c.moveTo(x + Math.cos(a) * r * 1.35, y + Math.sin(a) * r * 1.35);
+            c.lineTo(x + Math.cos(a) * r * 1.85, y + Math.sin(a) * r * 1.85);
+        }
+        c.stroke();
+        c.fillStyle = "#ffd23f";
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        c.stroke();
+        const moon = moonPosition(date);
+        x = P.Xw(moon.lon);
+        y = P.Y(moon.lat);
+        r = 7 * f;
+        c.fillStyle = "#3a4256";
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.fill();
+        // Lit part: the half facing the Sun, plus or minus the terminator ellipse.
+        const waxing = moon.phase < 180, p = (waxing ? moon.phase : 360 - moon.phase) * Math.PI / 180;
+        c.save();
+        c.translate(x, y);
+        if (!waxing)
+            c.scale(-1, 1); // waning: lit on the left (as seen from the north)
+        c.fillStyle = "#f6f2e2";
+        c.beginPath();
+        c.arc(0, 0, r, -Math.PI / 2, Math.PI / 2);
+        const rx = Math.abs(Math.cos(p)) * r;
+        if (Math.cos(p) > 0)
+            c.ellipse(0, 0, rx, r, 0, Math.PI / 2, -Math.PI / 2, true);
+        else
+            c.ellipse(0, 0, rx, r, 0, Math.PI / 2, (3 * Math.PI) / 2, false);
+        c.fill();
+        c.restore();
+        c.strokeStyle = "rgba(0,0,0,0.55)";
+        c.lineWidth = 0.8 * f;
+        c.beginPath();
+        c.arc(x, y, r, 0, Math.PI * 2);
+        c.stroke();
+        label(`${moon.name} · ${Math.round(moon.lit * 100)}%`, x + r + 5 * f, y);
+    }
+    /**
+     * Across the top: the local hour in each nominal time zone (one per 15° of
+     * longitude) and its letter (Z at Greenwich). The zone where it's noon is
+     * gold, midnight is pale blue.
+     */
+    drawRuler(c, P, w, now, f) {
+        const rowH = Math.round(14 * f), rh = rowH * 2 + 2;
+        this.el.parentElement?.style.setProperty("--ruler-h", `${rh}px`);
+        const left = Math.max(0, P.left), right = Math.min(w, P.right);
+        c.fillStyle = "rgba(8,26,52,0.82)";
+        c.fillRect(left, 0, right - left, rh);
+        const utc = new Date(now).getUTCHours();
+        c.textAlign = "center";
+        c.textBaseline = "middle";
+        for (let n = -12; n <= 12; n++) {
+            // Zones ±12 are half zones either side of the date line.
+            const lo = n === -12 ? -180 : n * 15 - 7.5, hi = n === 12 ? 180 : n * 15 + 7.5;
+            const x0 = P.Xw(lo), x1 = x0 + (hi - lo) * P.k, xc = (x0 + x1) / 2;
+            if (x1 < left - 40 || x0 > right + 40)
+                continue;
+            const hour = (utc + n + 48) % 24;
+            if (hour === 12 || hour === 0) {
+                c.fillStyle = hour === 12 ? "rgba(255,210,63,0.9)" : "rgba(170,210,255,0.55)";
+                c.fillRect(x0, 0, x1 - x0, rowH);
+            }
+            c.fillStyle = hour === 12 ? "#2a1d00" : hour === 0 ? "#06182f" : "#e9f2ff";
+            c.font = `700 ${Math.round(11 * f)}px system-ui, sans-serif`;
+            if (x1 - x0 > 12 * f)
+                c.fillText(String(hour), xc, rowH / 2 + 1);
+            c.fillStyle = "rgba(233,242,255,0.7)";
+            c.font = `600 ${Math.round(9.5 * f)}px system-ui, sans-serif`;
+            if (x1 - x0 > 9 * f)
+                c.fillText(ZONE_LETTERS[n + 12], xc, rowH * 1.5 + 2);
+            c.fillStyle = "rgba(233,242,255,0.22)";
+            c.fillRect(Math.round(x0), 0, 1, rh);
+        }
+        c.textAlign = "start";
     }
 }
 //# sourceMappingURL=map.js.map

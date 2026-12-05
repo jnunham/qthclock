@@ -48,6 +48,58 @@ export function sunPosition(date: Date): { lat: number; lon: number } {
   return { lat: dec, lon };
 }
 
+/**
+ * Where the Moon is overhead, and its phase. Low-precision series (about
+ * half a degree), plenty for a marker on a world map.
+ */
+export function moonPosition(date: Date): { lat: number; lon: number; phase: number; lit: number; name: string } {
+  const d = (date.getTime() - Date.UTC(2000, 0, 1, 12)) / 86400000;
+  const L = 218.316 + 13.176396 * d, M = (134.963 + 13.064993 * d) * RAD, F = (93.272 + 13.22935 * d) * RAD;
+  const D = (297.85 + 12.190749 * d) * RAD; // mean elongation from the Sun
+  // Main term plus evection and variation (the two largest corrections).
+  const lam = (L + 6.289 * Math.sin(M) - 1.274 * Math.sin(2 * D - M) + 0.658 * Math.sin(2 * D)) * RAD;
+  const beta = 5.128 * Math.sin(F) * RAD;
+  const e = 23.439 * RAD;
+  const ra = Math.atan2(Math.sin(lam) * Math.cos(e) - Math.tan(beta) * Math.sin(e), Math.cos(lam)) * DEG;
+  const dec = Math.asin(Math.sin(beta) * Math.cos(e) + Math.cos(beta) * Math.sin(e) * Math.sin(lam)) * DEG;
+  const gmst = (18.697374558 + 24.06570982441908 * d) % 24;
+  const lon = ((((ra - gmst * 15) % 360) + 540) % 360) - 180;
+  // Phase angle: the Moon's ecliptic longitude minus the Sun's (0 new, 180 full).
+  const g = (357.529 + 0.98560028 * d) * RAD;
+  const sunLam = 280.459 + 0.98564736 * d + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g);
+  const phase = ((((lam * DEG - sunLam) % 360) + 360) % 360);
+  const lit = (1 - Math.cos(phase * RAD)) / 2;
+  const names = ["New moon", "Waxing crescent", "First quarter", "Waxing gibbous", "Full moon", "Waning gibbous", "Last quarter", "Waning crescent"];
+  return { lat: dec, lon, phase, lit, name: names[Math.round(phase / 45) % 8] };
+}
+
+/**
+ * Night as distinct twilight bands, for the Classic map: civil (sun 0–6°
+ * below the horizon), nautical (6–12°), astronomical (12–18°) and full night.
+ */
+export function twilightImage(date: Date, rgb: [number, number, number], alphas: [number, number, number, number]): HTMLCanvasElement {
+  const sun = sunPosition(date);
+  const sd = Math.sin(sun.lat * RAD), cd = Math.cos(sun.lat * RAD);
+  const W = 720, H = 360; // finer than the smooth shade: the band edges are sharp
+  const cv = document.createElement("canvas");
+  cv.width = W; cv.height = H;
+  const ctx = cv.getContext("2d")!;
+  const img = ctx.createImageData(W, H);
+  for (let j = 0; j < H; j++) {
+    const lat = (90 - (j + 0.5) * 180 / H) * RAD;
+    const sl = Math.sin(lat), cl = Math.cos(lat);
+    for (let i = 0; i < W; i++) {
+      const elev = Math.asin(sl * sd + cl * cd * Math.cos((-180 + (i + 0.5) * 360 / W - sun.lon) * RAD)) * DEG;
+      const a = elev >= 0 ? 0 : elev > -6 ? alphas[0] : elev > -12 ? alphas[1] : elev > -18 ? alphas[2] : alphas[3];
+      const k = (j * W + i) * 4;
+      img.data[k] = rgb[0]; img.data[k + 1] = rgb[1]; img.data[k + 2] = rgb[2];
+      img.data[k + 3] = Math.round(a * 255);
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+  return cv;
+}
+
 /** Polygon covering the night side of the Earth, as [lon, lat] ring. */
 export function nightPolygon(date: Date, maxLat = 85): [number, number][] {
   const sun = sunPosition(date);

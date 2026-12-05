@@ -77,7 +77,7 @@ export class SpaceWeather {
         const home = this.cfg?.lat != null && this.cfg?.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
         const a = assess(s, home, now, { spots: ctx.spots, country: this.cfg?.country });
         this.set("verdict", `<div class="sw-head ${a.level}"><i></i><b>${a.level === "good" ? "Good" : a.level === "fair" ? "Fair" : "Poor"}</b><span>${esc(a.headline)}</span></div>`);
-        this.set("rows", a.rows.map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="${c.state}" title="${c.band}: ${c.state === "open" ? "stations far away heard you" : c.state === "hint" ? "strong DX heard near you" : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
+        this.set("rows", a.rows.map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}${c.you ? " you" : ""}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}${c.you ? "; stations far away heard you" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
         // The numbers behind it, for those who want them (hover for meaning).
         const io = s.iono;
         const ioText = io

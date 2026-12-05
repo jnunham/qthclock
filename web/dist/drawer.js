@@ -189,6 +189,7 @@ export function initDrawer(cfg, get, editStation, set) {
         const box = drawer.querySelector(".updates");
         if (!box || !u)
             return;
+        box.hidden = false; // always shown: "Check now" works even before the first automatic check
         // Say what's actually going on; never "up to date" after a failed check.
         box.querySelector(".uver").textContent = u.unavailable
             ? "In-app updates aren't running (see the README's Updates section)"

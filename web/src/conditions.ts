@@ -16,8 +16,17 @@ export interface Row {
   status: string; // short word or two, coloured by level
   level: Level;
   detail: string; // one sentence: what it means on the air
-  /** Optional strip of band chips: "open" (heard you), "hint" (strong DX near you), "" nothing heard. */
-  chips?: { band: string; state: "open" | "hint" | "" }[];
+  /** Optional strip of band chips, one per band. */
+  chips?: Chip[];
+  /** One line explaining the chips, for screens nobody hovers over. */
+  legend?: string;
+}
+
+export interface Chip {
+  band: string;
+  dx: number;      // distinct DX stations heard strongly near you (last 15 min)
+  you: boolean;    // stations far away heard you on this band
+  level: 0 | 1 | 2 | 3; // 0 nothing, 1 some DX, 2 busy, 3 the busiest band
 }
 
 export interface Assessment {
@@ -74,24 +83,31 @@ function bandsRow(s: Solar, live: (LiveSpots & { now?: number }) | undefined, da
   const ev = live ? pathEvidence(live.spots, live.now!, live.country) : undefined;
   const open = ev ? PATH_BANDS.filter((b) => ev.bands.has(b)) : [];
   if (ev && open.length) {
-    const chips = PATH_BANDS.map((band) => {
-      const e = ev.bands.get(band);
-      return { band, state: (e?.you.size ? "open" : e ? "hint" : "") as "open" | "hint" | "" };
+    const dxOn = (b: string) => ev.bands.get(b)?.dx.size ?? 0;
+    const most = Math.max(0, ...PATH_BANDS.map(dxOn));
+    const chips: Chip[] = PATH_BANDS.map((band) => {
+      const e = ev.bands.get(band), dx = dxOn(band);
+      const level = !e ? 0 : dx && dx === most ? 3 : dx && dx >= most / 2 ? 2 : 1;
+      return { band, dx, you: !!e?.you.size, level };
     });
     const hf = open.filter((b) => b !== "6m");
     const top = hf[hf.length - 1] ?? open[open.length - 1];
     const silent = PATH_BANDS.filter((b) => !ev.bands.has(b) && b !== "6m" && PATH_BANDS.indexOf(b) > PATH_BANDS.indexOf(top));
     const far = Math.max(...open.map((b) => ev.bands.get(b)!.farKm));
     const youOn = open.filter((b) => ev.bands.get(b)!.you.size);
+    const busiest = PATH_BANDS.filter((b) => most && dxOn(b) === most);
+    const ranked = PATH_BANDS.filter(dxOn).sort((a, b) => dxOn(b) - dxOn(a)).slice(0, 3);
+    const n = (x: number) => `${x} station${x === 1 ? "" : "s"}`;
     return {
       key: "bands", title: "Bands open now", level: "good",
-      status: `${open.length} open, up to ${bandLabel(top)}`,
+      status: busiest.length ? `Most DX on ${list(busiest.map(bandLabel))}` : `${open.length} open, up to ${bandLabel(top)}`,
       chips,
-      detail: `DX is getting through on ${list(open.map(bandLabel))}` +
+      legend: "Last 15 min · brighter = more DX heard within 500 mi of you · dot = you were heard far away",
+      detail: (ranked.length ? `Most DX heard near you: ${ranked.map((b, i) => `${bandLabel(b)} (${i ? dxOn(b) : n(dxOn(b))})`).join(", ")}. ` : "") +
+        `${open.length} band${open.length === 1 ? "" : "s"} open, up to ${bandLabel(top)}` +
         (youOn.length === open.length ? "; you were heard far away on all of them" : youOn.length ? `; you were heard far away on ${list(youOn.map(bandLabel))}` : "") +
         (far ? `. Longest path ${km(far)}` : "") +
-        (silent.length ? `. Nothing heard above ${bandLabel(top)}` : "") +
-        ". (Spots from the last 15 minutes: stations that heard you, and strong DX heard within 500 miles of you.)",
+        (silent.length ? `. Nothing heard above ${bandLabel(top)}` : "") + ".",
     };
   }
   // No live evidence: say so, and fall back to the ionosonde, then a solar-flux estimate.

@@ -26,7 +26,7 @@ export function pathEvidence(spots, now, homeCountry) {
     const get = (b) => {
         let e = bands.get(b);
         if (!e)
-            bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), farKm: 0 }));
+            bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), farKm: 0 }));
         return e;
     };
     for (const s of spots) {
@@ -53,6 +53,7 @@ export function pathEvidence(spots, now, homeCountry) {
             const e = get(s.b);
             e.hint.add(s.dxk);
             e.stations.add(s.dx);
+            e.dx.add(s.dx);
             if (s.km != null)
                 e.farKm = Math.max(e.farKm, s.km);
         }

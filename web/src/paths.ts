@@ -28,6 +28,7 @@ export interface BandEvidence {
   you: Map<string, Set<string>>; // continent -> calls that heard me
   hint: Set<string>;             // continents heard strongly near me
   stations: Set<string>;         // distinct far-end stations (either kind)
+  dx: Set<string>;               // distinct DX stations heard strongly near me: how busy the band is
   farKm: number;                 // longest path seen
 }
 
@@ -42,7 +43,7 @@ export function pathEvidence(spots: Spot[], now: number, homeCountry?: string): 
   let local = 0;
   const get = (b: string) => {
     let e = bands.get(b);
-    if (!e) bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), farKm: 0 }));
+    if (!e) bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), farKm: 0 }));
     return e;
   };
   for (const s of spots) {
@@ -62,6 +63,7 @@ export function pathEvidence(spots: Spot[], now: number, homeCountry?: string): 
       const e = get(s.b);
       e.hint.add(s.dxk);
       e.stations.add(s.dx);
+      e.dx.add(s.dx);
       if (s.km != null) e.farKm = Math.max(e.farKm, s.km);
     }
   }

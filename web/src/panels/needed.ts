@@ -84,19 +84,30 @@ export class NeededPanel implements Panel {
       ].filter(Boolean).join(" · ");
       return `<tr class="${fresh ? "new" : ""}" data-call="${esc(s.call)}" title="${esc(title)}">
         <td class="call">${esc(s.call)}${mine ? ' <span class="mine" title="Decoded by your own WSJT-X">●</span>' : ""}</td>
-        <td class="ent">${esc(s.entity)}</td>
+        <td class="ent"><span>${esc(s.entity)}</span></td>
         <td><span class="chip" style="--c:${bandColor(s.b)}">${esc(s.b)}</span></td>
-        <td>${esc(s.m)}</td>
-        <td class="num muted">${age(ctx.now - s.t)}</td>
+        <td class="mode">${esc(s.m)}</td>
+        <td class="num muted age">${age(ctx.now - s.t)}</td>
       </tr>`;
     }).join("");
     morph(this.body, `<table><tbody>${rows}</tbody></table>`);
+    this.fit();
     this.body.querySelectorAll<HTMLElement>("tr[data-call]").forEach((tr) => {
       const s = spots.find((x) => x.call === tr.dataset.call);
       if (s?.lat == null || s.lon == null) return;
       tr.classList.add("pick");
       tr.onclick = () => pick(ctx, s);
     });
+  }
+
+  /** Hide stations that would be cut off at the bottom of the panel: whole rows or none. */
+  private fit(): void {
+    const rows = [...this.body.querySelectorAll<HTMLElement>("tr")];
+    rows.forEach((r) => r.style.display = "");
+    const box = this.el.getBoundingClientRect();
+    if (!this.el.isConnected || box.height === 0) return; // not on screen yet
+    const bottom = box.bottom - 4;
+    for (let i = rows.length - 1; i > 0 && rows[i].getBoundingClientRect().bottom > bottom; i--) rows[i].style.display = "none";
   }
 }
 

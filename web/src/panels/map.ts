@@ -22,6 +22,11 @@ const CLASSIC = {
   twilight: [0.1, 0.19, 0.28, 0.36] as [number, number, number, number],
 };
 
+/** Height of the Classic map's hour ruler (two rows). */
+function rulerHeight(f: number): number {
+  return Math.round(14 * f) * 2 + 2;
+}
+
 /** Military time-zone letters for nominal zones −12…+12 (J is skipped). */
 const ZONE_LETTERS = "YXWVUTSRQPON" + "Z" + "ABCDEFGHIKLM";
 
@@ -35,7 +40,20 @@ export const MAX_ZOOM_STEPS = 4;
  * shows more, up to pole to pole. Only if the panel is extremely wide does
  * the map stop filling the width, rather than cropping more than that.
  */
-const MIN_LAT_SPAN = 110;
+/**
+ * The part of the world that must always be on screen at zoom 0: from the
+ * north of Greenland and Svalbard (84°N) to the far south of New Zealand and
+ * Patagonia (50°S). If the panel has room for more, more is shown.
+ */
+const NORTH = 84, SOUTH = -50, MIN_LAT_SPAN = NORTH - SOUTH;
+/**
+ * Degrees of the Pacific repeated at each side of the map, so Fiji, Tonga,
+ * Kiribati, the Aleutians and Chukotka, which straddle the 180° line at the
+ * map's edge, always appear whole on at least one side.
+ */
+const OVERLAP = 12;
+/** Never repeat more than this much (very wide, short panels crop latitude instead). */
+const MAX_OVERLAP = 60;
 
 type LonLat = [number, number];
 interface Arc { coords: LonLat[]; color: string; op: number }
@@ -132,29 +150,42 @@ export class WorldMap implements Panel {
   }
 
   /** Projection for the current panel size and zoom setting. */
-  private projection(w: number, h: number, view: MapView) {
-    // Pixels per degree: fill the width, unless that would crop below MIN_LAT_SPAN.
-    const fit = Math.min(w / 360, h / MIN_LAT_SPAN);
-    const span = Math.min(180, h / fit); // latitude shown at zoom 0
+  /** `top`: pixels at the top kept clear (the Classic map's hour ruler). */
+  private projection(w: number, h: number, view: MapView, top = 0) {
+    const mh = Math.max(1, h - top); // height the map itself gets
+    // Pixels per degree at zoom 0: the whole world plus the repeated edges
+    // across, and at least NORTH…SOUTH down.
+    let fit = Math.min(w / (360 + 2 * OVERLAP), mh / MIN_LAT_SPAN);
+    if (w / 2 / fit > 180 + MAX_OVERLAP) fit = w / (360 + 2 * MAX_OVERLAP);
     const k = fit * 2 ** view.zoom;
     const zoomed = view.zoom > 0 && view.center === "home" && this.cfg.lat != null && this.cfg.lon != null;
     const cLon = zoomed ? this.cfg.lon! : 0;
-    // When latitude is cropped, favour the north (where most stations are).
-    let cLat = zoomed ? this.cfg.lat! : 15 * (1 - (span - MIN_LAT_SPAN) / (180 - MIN_LAT_SPAN));
-    // Don't scroll past the top/bottom of the world when zoomed in.
-    const halfH = h / 2 / k;
-    cLat = Math.min(90 - halfH, Math.max(-90 + halfH, cLat));
+    const halfH = mh / 2 / k;
+    // Centre on the must-show band; spare room is shared above and below.
+    let cLat = zoomed ? this.cfg.lat! : (NORTH + SOUTH) / 2;
+    cLat = Math.min(90 - halfH, Math.max(-90 + halfH, cLat)); // don't scroll past the poles
     if (halfH >= 90) cLat = 0;
+    const lonHalf = Math.min(w / 2 / k, 180 + MAX_OVERLAP); // longitude from centre to edge
     const X = (lon: number) => w / 2 + (lon - cLon) * k;              // no wrapping
     const rel = (lon: number) => ((((lon - cLon) % 360) + 540) % 360) - 180;
     const Xw = (lon: number) => w / 2 + rel(lon) * k;                  // wrapped around the centre
-    const Y = (lat: number) => h / 2 + (cLat - lat) * k;
-    return { k, cLon, X, Xw, Y, rel, left: w / 2 - 180 * k, right: w / 2 + 180 * k };
+    const Y = (lat: number) => top + mh / 2 + (cLat - lat) * k;
+    const wraps = cLon !== 0 || lonHalf > 180; // the world appears more than once across
+    return {
+      k, cLon, X, Xw, Y, rel, top,
+      left: w / 2 - lonHalf * k, right: w / 2 + lonHalf * k,
+      /** Whole-world copies to draw for base layers (degrees). */
+      shifts: wraps ? [-360, 0, 360] : [0],
+      /** Pixel offsets for repeated markers: only when the edges repeat at zoom 0. */
+      copies: lonHalf > 180 ? [0, -360 * k, 360 * k] : [0],
+      /** How far (degrees) the repeated edge reaches past ±180 from centre. */
+      over: Math.max(0, lonHalf - 180),
+    };
   }
 
   private drawBase(w: number, h: number, dpr: number, s: Settings, P: ReturnType<WorldMap["projection"]>) {
     const classic = s.map.style === "classic" || s.theme === "classic";
-    const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}`;
+    const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}|${P.top}`;
     if (key === this.baseKey) return;
     this.baseKey = key;
     this.base.width = w * dpr;
@@ -177,7 +208,7 @@ export class WorldMap implements Panel {
       // Nominal time zones as faint stripes on the oceans (land covers them).
       c.fillStyle = CLASSIC.stripe;
       for (let n = -11; n <= 11; n += 2) {
-        for (const shift of P.cLon === 0 ? [0] : [-360, 0, 360]) {
+        for (const shift of P.shifts) {
           const x0 = P.X(n * 15 - 7.5 + shift), x1 = P.X(n * 15 + 7.5 + shift);
           if (x1 < 0 || x0 > w) continue;
           c.fillRect(x0, P.Y(90), x1 - x0, 180 * P.k);
@@ -189,15 +220,15 @@ export class WorldMap implements Panel {
     c.strokeStyle = v("--map-grid", "rgba(255,255,255,0.05)");
     c.lineWidth = 1;
     c.beginPath();
-    for (let lon = -180; lon < 180; lon += 30) { c.moveTo(P.Xw(lon), P.Y(90)); c.lineTo(P.Xw(lon), P.Y(-90)); }
+    for (const shift of P.shifts) for (let lon = -180; lon < 180; lon += 30) { c.moveTo(P.X(lon + shift), P.Y(90)); c.lineTo(P.X(lon + shift), P.Y(-90)); }
     for (let lat = -60; lat <= 60; lat += 30) { c.moveTo(0, P.Y(lat)); c.lineTo(w, P.Y(lat)); }
     c.stroke();
 
     const world = this.world;
     if (!world) return;
     // Each shape is drawn shifted by ±360° too when the view is centred off
-    // Greenwich, so nothing is cut at the edge of the map.
-    const shifts = P.cLon === 0 ? [0] : [-360, 0, 360];
+    // Greenwich or the edges repeat, so nothing is cut at the edge of the map.
+    const shifts = P.shifts;
     const trace = (pts: Float32Array, shift: number, close: boolean) => {
       c.moveTo(P.X(pts[0] + shift), P.Y(pts[1]));
       for (let i = 2; i < pts.length; i += 2) c.lineTo(P.X(pts[i] + shift), P.Y(pts[i + 1]));
@@ -266,7 +297,10 @@ export class WorldMap implements Panel {
       loadCountries().then((k) => { if (k) { this.countries = k; this.baseKey = ""; } });
     }
     this.el.parentElement?.classList.toggle("classic-map", classic);
-    const P = this.projection(w, h, s.map);
+    // Lines and dots grow with screen size, the text-size setting and zoom.
+    const f = Math.min(2.2, Math.max(1, w / 1600)) * Math.max(0.8, s.scale) * (1 + 0.15 * s.map.zoom);
+    // The Classic map's hour ruler gets its own strip; the map starts below it.
+    const P = this.projection(w, h, s.map, classic ? rulerHeight(f) : 0);
     this.drawBase(w, h, dpr, s, P);
 
     const c = this.canvas.getContext("2d")!;
@@ -288,9 +322,6 @@ export class WorldMap implements Panel {
       c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,0.65)"; c.strokeText(t, x, y);
       c.fillStyle = text; c.fillText(t, x, y);
     };
-    // Lines and dots grow with screen size, the text-size setting and zoom.
-    const f = Math.min(2.2, Math.max(1, w / 1600)) * Math.max(0.8, s.scale) * (1 + 0.15 * s.map.zoom);
-
     if (s.show.grayline) {
       // Smooth gray line: recomputed once a minute, scaled onto the map.
       const nightKey = s.theme + (classic ? "|classic" : "");
@@ -302,122 +333,139 @@ export class WorldMap implements Panel {
       }
       c.imageSmoothingEnabled = true;
       c.imageSmoothingQuality = "high";
-      for (const shift of P.cLon === 0 ? [0] : [-360, 0, 360]) {
+      for (const shift of P.shifts) {
         c.drawImage(this.night.img, P.X(-180 + shift), P.Y(90), 360 * P.k, 180 * P.k);
       }
     }
 
-    // Adds a line to the current path (callers stroke many at once).
-    const trace = (coords: LonLat[]) => {
-      coords.forEach(([lo, la], i) => {
-        const prev = i ? P.rel(coords[i - 1][0]) : P.rel(lo);
-        if (i === 0 || Math.abs(P.rel(lo) - prev) > 180) c.moveTo(P.Xw(lo), P.Y(la)); else c.lineTo(P.Xw(lo), P.Y(la));
-      });
-    };
-    const path = (coords: LonLat[]) => {
-      c.beginPath();
-      trace(coords);
-      c.stroke();
-    };
-    // Group by colour and (rounded) brightness: one canvas call per group
-    // instead of one per line or dot, which is what made redraws slow.
-    const groups = <T extends { color: string; op: number }>(items: T[]) => {
-      const m = new Map<string, { color: string; op: number; items: T[] }>();
-      for (const it of items) {
-        const op = Math.round(it.op * 10) / 10;
-        const key = it.color + "|" + op;
-        let g = m.get(key);
-        if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
-        g.items.push(it);
-      }
-      return [...m.values()];
-    };
-
     const home = this.cfg.lat != null && this.cfg.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
     const g = buildGeometry(ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
-    c.lineCap = "round";
-    if (classic && g.lines.length) {
-      // A soft dark edge keeps band colours readable on the pale map.
-      c.strokeStyle = "rgba(0,20,40,0.16)"; c.lineWidth = 2.2 * f; c.globalAlpha = 1;
-      c.beginPath();
-      for (const l of g.lines) trace(l.coords);
-      c.stroke();
-    }
-    c.lineWidth = 1.05 * f;
-    for (const grp of groups(g.lines)) {
-      c.strokeStyle = grp.color; c.globalAlpha = grp.op;
-      c.beginPath();
-      for (const l of grp.items) trace(l.coords);
-      c.stroke();
-    }
-    // A fine dashed line to a station you clicked.
-    if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
-      c.globalAlpha = 0.85; c.strokeStyle = accent; c.lineWidth = 1.4 * f;
-      c.setLineDash([5 * f, 4 * f]);
-      path(greatCircle(home.lat, home.lon, ctx.dx.lat, ctx.dx.lon, 64));
-      c.setLineDash([]);
-    }
     this.hit = [];
-    const r = 3.5 * f;
-    c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8;
-    for (const grp of groups(g.dots)) {
-      c.globalAlpha = grp.op; c.fillStyle = grp.color;
+    // The map is drawn once, then again shifted a world-width left and right
+    // when its edges repeat (see OVERLAP). The extra copies only draw what
+    // lands in the repeated strips, so they cost little.
+    for (const off of P.copies) {
+      const keep = (lon: number) => off === 0 || Math.abs(P.rel(lon)) > 180 - P.over - 25;
+      const keepLine = (coords: LonLat[]) => off === 0 || coords.some(([lo]) => keep(lo));
+      c.save();
       c.beginPath();
-      for (const d of grp.items) {
-        const x = P.Xw(d.lon), y = P.Y(d.lat);
-        this.hit.push({ x, y, d });
-        c.moveTo(x + r, y);
-        c.arc(x, y, r, 0, Math.PI * 2);
-      }
-      c.fill(); c.stroke();
-    }
-    c.globalAlpha = 1;
-    // DXCC you still need (DX Hunter): a gold diamond with the call, so a
-    // glance at the map shows where the new ones are.
-    if (s.show.needed) {
-      const gold = css.getPropertyValue("--fair").trim() || "#ffd43b";
-      const seen = new Set<string>();
-      for (const n of ctx.dxhunter?.spots ?? []) {
-        if (n.lat == null || n.lon == null || seen.has(n.call)) continue;
-        seen.add(n.call);
-        const x = P.Xw(n.lon), y = P.Y(n.lat), r = 5.5 * f;
+      if (off === 0) c.rect(0, 0, w, h); // labels near the edge may run into the repeated strip
+      else if (off < 0) c.rect(0, 0, w / 2 - 180 * P.k, h);
+      else c.rect(w / 2 + 180 * P.k, 0, w, h);
+      c.clip();
+      c.translate(off, 0);
+      // Adds a line to the current path (callers stroke many at once).
+      const trace = (coords: LonLat[]) => {
+        if (!keepLine(coords)) return;
+        coords.forEach(([lo, la], i) => {
+          const prev = i ? P.rel(coords[i - 1][0]) : P.rel(lo);
+          if (i === 0 || Math.abs(P.rel(lo) - prev) > 180) c.moveTo(P.Xw(lo), P.Y(la)); else c.lineTo(P.Xw(lo), P.Y(la));
+        });
+      };
+      const path = (coords: LonLat[]) => {
         c.beginPath();
-        c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
-        c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
-        c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1 * f; c.stroke();
-        c.globalAlpha = 1;
-        label(n.call, x + r + 4 * f, y);
+        trace(coords);
+        c.stroke();
+      };
+      // Group by colour and (rounded) brightness: one canvas call per group
+      // instead of one per line or dot, which is what made redraws slow.
+      const groups = <T extends { color: string; op: number }>(items: T[]) => {
+        const m = new Map<string, { color: string; op: number; items: T[] }>();
+        for (const it of items) {
+          const op = Math.round(it.op * 10) / 10;
+          const key = it.color + "|" + op;
+          let g = m.get(key);
+          if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
+          g.items.push(it);
+        }
+        return [...m.values()];
+      };
+
+      c.lineCap = "round";
+      if (classic && g.lines.length) {
+        // A soft dark edge keeps band colours readable on the pale map.
+        c.strokeStyle = "rgba(0,20,40,0.16)"; c.lineWidth = 2.2 * f; c.globalAlpha = 1;
+        c.beginPath();
+        for (const l of g.lines) trace(l.coords);
+        c.stroke();
       }
-    }
-    // The DX station (last QSO or clicked): a small reticle with its call,
-    // in the theme's accent colour.
-    if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null) { // unknown location: not on the map
-      const x = P.Xw(ctx.dx.lon), y = P.Y(ctx.dx.lat);
-      const r = 5 * f;
-      c.strokeStyle = accent; c.lineWidth = 1.3 * f;
-      c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
-      c.beginPath();
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        c.moveTo(x + dx * (r + 2 * f), y + dy * (r + 2 * f));
-        c.lineTo(x + dx * (r + 5 * f), y + dy * (r + 5 * f));
+      c.lineWidth = 1.05 * f;
+      for (const grp of groups(g.lines)) {
+        c.strokeStyle = grp.color; c.globalAlpha = grp.op;
+        c.beginPath();
+        for (const l of grp.items) trace(l.coords);
+        c.stroke();
       }
-      c.stroke();
-      if (ctx.dx.approx) {
-        // Only a state / country centre: a dashed ring says "somewhere around here".
-        c.setLineDash([3 * f, 3 * f]);
-        c.beginPath(); c.arc(x, y, r * 4.5, 0, Math.PI * 2); c.stroke();
+      // A fine dashed line to a station you clicked.
+      if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
+        c.globalAlpha = 0.85; c.strokeStyle = accent; c.lineWidth = 1.4 * f;
+        c.setLineDash([5 * f, 4 * f]);
+        path(greatCircle(home.lat, home.lon, ctx.dx.lat, ctx.dx.lon, 64));
         c.setLineDash([]);
       }
-      label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
-    }
-    if (classic) this.drawSky(c, P, ctx.now, f, label);
-    // Home: a small dot with a soft halo.
-    if (home) {
-      const x = P.Xw(home.lon), y = P.Y(home.lat);
-      c.fillStyle = accent; c.globalAlpha = 0.25;
-      c.beginPath(); c.arc(x, y, 7 * f, 0, Math.PI * 2); c.fill();
-      c.globalAlpha = 1; c.fillStyle = text;
-      c.beginPath(); c.arc(x, y, 3 * f, 0, Math.PI * 2); c.fill();
+      const r = 3.5 * f;
+      c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8;
+      for (const grp of groups(g.dots)) {
+        c.globalAlpha = grp.op; c.fillStyle = grp.color;
+        c.beginPath();
+        for (const d of grp.items) {
+          if (!keep(d.lon)) continue;
+          const x = P.Xw(d.lon), y = P.Y(d.lat);
+          if (x + off >= 0 && x + off <= w) this.hit.push({ x: x + off, y, d });
+          c.moveTo(x + r, y);
+          c.arc(x, y, r, 0, Math.PI * 2);
+        }
+        c.fill(); c.stroke();
+      }
+      c.globalAlpha = 1;
+      // DXCC you still need (DX Hunter): a gold diamond with the call, so a
+      // glance at the map shows where the new ones are.
+      if (s.show.needed) {
+        const gold = css.getPropertyValue("--fair").trim() || "#ffd43b";
+        const seen = new Set<string>();
+        for (const n of ctx.dxhunter?.spots ?? []) {
+          if (n.lat == null || n.lon == null || seen.has(n.call) || !keep(n.lon)) continue;
+          seen.add(n.call);
+          const x = P.Xw(n.lon), y = P.Y(n.lat), r = 5.5 * f;
+          c.beginPath();
+          c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
+          c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
+          c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1 * f; c.stroke();
+          c.globalAlpha = 1;
+          label(n.call, x + r + 4 * f, y);
+        }
+      }
+      // The DX station (last QSO or clicked): a small reticle with its call,
+      // in the theme's accent colour.
+      if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null && keep(ctx.dx.lon)) { // unknown location: not on the map
+        const x = P.Xw(ctx.dx.lon), y = P.Y(ctx.dx.lat);
+        const r = 5 * f;
+        c.strokeStyle = accent; c.lineWidth = 1.3 * f;
+        c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
+        c.beginPath();
+        for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+          c.moveTo(x + dx * (r + 2 * f), y + dy * (r + 2 * f));
+          c.lineTo(x + dx * (r + 5 * f), y + dy * (r + 5 * f));
+        }
+        c.stroke();
+        if (ctx.dx.approx) {
+          // Only a state / country centre: a dashed ring says "somewhere around here".
+          c.setLineDash([3 * f, 3 * f]);
+          c.beginPath(); c.arc(x, y, r * 4.5, 0, Math.PI * 2); c.stroke();
+          c.setLineDash([]);
+        }
+        label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
+      }
+      if (classic) this.drawSky(c, P, ctx.now, f, label, keep);
+      // Home: a small dot with a soft halo.
+      if (home && keep(home.lon)) {
+        const x = P.Xw(home.lon), y = P.Y(home.lat);
+        c.fillStyle = accent; c.globalAlpha = 0.25;
+        c.beginPath(); c.arc(x, y, 7 * f, 0, Math.PI * 2); c.fill();
+        c.globalAlpha = 1; c.fillStyle = text;
+        c.beginPath(); c.arc(x, y, 3 * f, 0, Math.PI * 2); c.fill();
+      }
+      c.restore();
     }
     c.restore();
     if (classic) this.drawRuler(c, P, w, ctx.now, f);
@@ -425,10 +473,13 @@ export class WorldMap implements Panel {
   }
 
   /** Sun and Moon where each is overhead; the Moon drawn in its current phase. */
-  private drawSky(c: CanvasRenderingContext2D, P: ReturnType<WorldMap["projection"]>, now: number, f: number, label: (t: string, x: number, y: number) => void) {
+  private drawSky(c: CanvasRenderingContext2D, P: ReturnType<WorldMap["projection"]>, now: number, f: number,
+    label: (t: string, x: number, y: number) => void, keep: (lon: number) => boolean) {
     const date = new Date(now);
     const sun = sunPosition(date);
+    const moon = moonPosition(date);
     let x = P.Xw(sun.lon), y = P.Y(sun.lat), r = 7 * f;
+    if (keep(sun.lon)) {
     c.strokeStyle = "#b07800"; c.lineWidth = 1.4 * f;
     c.beginPath();
     for (let i = 0; i < 12; i++) {
@@ -439,8 +490,9 @@ export class WorldMap implements Panel {
     c.stroke();
     c.fillStyle = "#ffd23f";
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill(); c.stroke();
+    }
+    if (!keep(moon.lon)) return;
 
-    const moon = moonPosition(date);
     x = P.Xw(moon.lon); y = P.Y(moon.lat); r = 7 * f;
     c.fillStyle = "#3a4256";
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
@@ -468,17 +520,17 @@ export class WorldMap implements Panel {
    * gold, midnight is pale blue.
    */
   private drawRuler(c: CanvasRenderingContext2D, P: ReturnType<WorldMap["projection"]>, w: number, now: number, f: number) {
-    const rowH = Math.round(14 * f), rh = rowH * 2 + 2;
+    const rh = rulerHeight(f), rowH = (rh - 2) / 2;
     this.el.parentElement?.style.setProperty("--ruler-h", `${rh}px`);
     const left = Math.max(0, P.left), right = Math.min(w, P.right);
     c.fillStyle = "rgba(8,26,52,0.82)";
     c.fillRect(left, 0, right - left, rh);
     const utc = new Date(now).getUTCHours();
     c.textAlign = "center"; c.textBaseline = "middle";
-    for (let n = -12; n <= 12; n++) {
+    for (const off of P.copies) for (let n = -12; n <= 12; n++) {
       // Zones ±12 are half zones either side of the date line.
       const lo = n === -12 ? -180 : n * 15 - 7.5, hi = n === 12 ? 180 : n * 15 + 7.5;
-      const x0 = P.Xw(lo), x1 = x0 + (hi - lo) * P.k, xc = (x0 + x1) / 2;
+      const x0 = P.Xw(lo) + off, x1 = x0 + (hi - lo) * P.k, xc = (x0 + x1) / 2;
       if (x1 < left - 40 || x0 > right + 40) continue;
       const hour = (utc + n + 48) % 24;
       if (hour === 12 || hour === 0) {

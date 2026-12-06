@@ -42,18 +42,19 @@ export const MAX_ZOOM_STEPS = 4;
  */
 /**
  * The part of the world that must always be on screen at zoom 0: from the
- * north of Greenland and Svalbard (84°N) to the far south of New Zealand and
- * Patagonia (50°S). If the panel has room for more, more is shown.
+ * north of Greenland and Svalbard (84°N) all the way to the South Pole
+ * (Antarctic bases, including the Pole station itself).
  */
-const NORTH = 84, SOUTH = -50, MIN_LAT_SPAN = NORTH - SOUTH;
+const NORTH = 84, SOUTH = -90, MIN_LAT_SPAN = NORTH - SOUTH;
 /**
  * Degrees of the Pacific repeated at each side of the map, so Fiji, Tonga,
  * Kiribati, the Aleutians and Chukotka, which straddle the 180° line at the
- * map's edge, always appear whole on at least one side.
+ * map's edge, always appear whole on at least one side. Wide panels repeat
+ * more (the map is sized to fit pole to pole).
  */
 const OVERLAP = 12;
-/** Never repeat more than this much (very wide, short panels crop latitude instead). */
-const MAX_OVERLAP = 60;
+/** Never repeat more than this much (very wide, short panels crop the far south instead). */
+const MAX_OVERLAP = 90;
 
 type LonLat = [number, number];
 interface Arc { coords: LonLat[]; color: string; op: number }
@@ -162,7 +163,9 @@ export class WorldMap implements Panel {
     const cLon = zoomed ? this.cfg.lon! : 0;
     const halfH = mh / 2 / k;
     // Centre on the must-show band; spare room is shared above and below.
-    let cLat = zoomed ? this.cfg.lat! : (NORTH + SOUTH) / 2;
+    // If the band doesn't fit (very wide, short panels), keep the north and
+    // let the far south go.
+    let cLat = zoomed ? this.cfg.lat! : 2 * halfH >= MIN_LAT_SPAN ? (NORTH + SOUTH) / 2 : NORTH - halfH;
     cLat = Math.min(90 - halfH, Math.max(-90 + halfH, cLat)); // don't scroll past the poles
     if (halfH >= 90) cLat = 0;
     const lonHalf = Math.min(w / 2 / k, 180 + MAX_OVERLAP); // longitude from centre to edge

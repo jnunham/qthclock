@@ -329,14 +329,19 @@ export class WorldMap {
         const css = getComputedStyle(document.documentElement);
         const accent = css.getPropertyValue("--accent").trim() || "#4dabf7";
         const text = css.getPropertyValue("--text").trim() || "#fff";
-        const label = (t, x, y) => {
+        let shiftX = 0; // pixel offset of the copy being drawn (see P.copies)
+        // A label beside a marker at x: to its right, or to its left when it
+        // would run off the right edge of the map.
+        const label = (t, x, y, gap) => {
             c.font = `600 ${Math.round(11 * f)}px system-ui, sans-serif`;
             c.textBaseline = "middle";
+            const tw = c.measureText(t).width;
+            const lx = x + shiftX + gap + tw > w - 3 ? x - gap - tw : x + gap;
             c.lineWidth = 3;
             c.strokeStyle = "rgba(0,0,0,0.65)";
-            c.strokeText(t, x, y);
+            c.strokeText(t, lx, y);
             c.fillStyle = text;
-            c.fillText(t, x, y);
+            c.fillText(t, lx, y);
         };
         if (s.show.grayline) {
             // Smooth gray line: recomputed once a minute, scaled onto the map.
@@ -360,18 +365,17 @@ export class WorldMap {
         // when its edges repeat (see OVERLAP). The extra copies only draw what
         // lands in the repeated strips, so they cost little.
         for (const off of P.copies) {
-            const keep = (lon) => off === 0 || Math.abs(P.rel(lon)) > 180 - P.over - 25;
-            const keepLine = (coords) => off === 0 || coords.some(([lo]) => keep(lo));
+            // Markers: only those inside the repeated strip get a second copy.
+            const keep = (lon) => off === 0 || Math.abs(P.rel(lon)) >= 180 - P.over - 1;
+            // Lines: any that come near the strip, so they join up across the edge.
+            const keepLine = (coords) => off === 0 || coords.some(([lo]) => Math.abs(P.rel(lo)) > 180 - P.over - 25);
+            // No clipping to the repeated strip: a copy only reaches the screen
+            // inside its strip anyway (everything else lands off the edge), and
+            // its call-sign labels must be free to run past the strip, or a
+            // station at the left edge shows its marker but not its call.
             c.save();
-            c.beginPath();
-            if (off === 0)
-                c.rect(0, 0, w, h); // labels near the edge may run into the repeated strip
-            else if (off < 0)
-                c.rect(0, 0, w / 2 - 180 * P.k, h);
-            else
-                c.rect(w / 2 + 180 * P.k, 0, w, h);
-            c.clip();
             c.translate(off, 0);
+            shiftX = off;
             // Adds a line to the current path (callers stroke many at once).
             const trace = (coords) => {
                 if (!keepLine(coords))
@@ -475,7 +479,7 @@ export class WorldMap {
                     c.lineWidth = 1 * f;
                     c.stroke();
                     c.globalAlpha = 1;
-                    label(n.call, x + r + 4 * f, y);
+                    label(n.call, x, y, r + 4 * f);
                 }
             }
             // The DX station (last QSO or clicked): a small reticle with its call,
@@ -502,7 +506,7 @@ export class WorldMap {
                     c.stroke();
                     c.setLineDash([]);
                 }
-                label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x + r + 7 * f, y);
+                label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x, y, r + 7 * f);
             }
             if (classic)
                 this.drawSky(c, P, ctx.now, f, label, keep);
@@ -580,7 +584,7 @@ export class WorldMap {
         c.beginPath();
         c.arc(x, y, r, 0, Math.PI * 2);
         c.stroke();
-        label(`${moon.name} · ${Math.round(moon.lit * 100)}%`, x + r + 5 * f, y);
+        label(`${moon.name} · ${Math.round(moon.lit * 100)}%`, x, y, r + 5 * f);
     }
     /**
      * Across the top: the local hour in each nominal time zone (one per 15° of

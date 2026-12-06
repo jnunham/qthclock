@@ -173,9 +173,13 @@ export class WorldMap implements Panel {
     const rel = (lon: number) => ((((lon - cLon) % 360) + 540) % 360) - 180;
     const Xw = (lon: number) => w / 2 + rel(lon) * k;                  // wrapped around the centre
     const Y = (lat: number) => top + mh / 2 + (cLat - lat) * k;
+    // For markers: kept at least `pad` px inside the map, so a station placed
+    // at a pole (Antarctica's country position is the South Pole) or right
+    // at the edge still shows its marker and call in full.
+    const Ym = (lat: number, pad: number) => Math.min(Math.min(h, Y(-90)) - pad, Math.max(Math.max(top, Y(90)) + pad, Y(lat)));
     const wraps = cLon !== 0 || lonHalf > 180; // the world appears more than once across
     return {
-      k, cLon, X, Xw, Y, rel, top,
+      k, cLon, X, Xw, Y, Ym, rel, top,
       left: w / 2 - lonHalf * k, right: w / 2 + lonHalf * k,
       /** Whole-world copies to draw for base layers (degrees). */
       shifts: wraps ? [-360, 0, 360] : [0],
@@ -420,7 +424,7 @@ export class WorldMap implements Panel {
         c.beginPath();
         for (const d of grp.items) {
           if (!keep(d.lon)) continue;
-          const x = P.Xw(d.lon), y = P.Y(d.lat);
+          const x = P.Xw(d.lon), y = P.Ym(d.lat, 5 * f);
           if (x + off >= 0 && x + off <= w) this.hit.push({ x: x + off, y, d });
           c.moveTo(x + r, y);
           c.arc(x, y, r, 0, Math.PI * 2);
@@ -436,7 +440,7 @@ export class WorldMap implements Panel {
         for (const n of ctx.dxhunter?.spots ?? []) {
           if (n.lat == null || n.lon == null || seen.has(n.call) || !keep(n.lon)) continue;
           seen.add(n.call);
-          const x = P.Xw(n.lon), y = P.Y(n.lat), r = 5.5 * f;
+          const x = P.Xw(n.lon), y = P.Ym(n.lat, 9 * f), r = 5.5 * f;
           c.beginPath();
           c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
           c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
@@ -448,7 +452,7 @@ export class WorldMap implements Panel {
       // The DX station (last QSO or clicked): a small reticle with its call,
       // in the theme's accent colour.
       if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null && keep(ctx.dx.lon)) { // unknown location: not on the map
-        const x = P.Xw(ctx.dx.lon), y = P.Y(ctx.dx.lat);
+        const x = P.Xw(ctx.dx.lon), y = P.Ym(ctx.dx.lat, 12 * f);
         const r = 5 * f;
         c.strokeStyle = accent; c.lineWidth = 1.3 * f;
         c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.stroke();
@@ -469,7 +473,7 @@ export class WorldMap implements Panel {
       if (classic) this.drawSky(c, P, ctx.now, f, label, keep);
       // Home: a small dot with a soft halo.
       if (home && keep(home.lon)) {
-        const x = P.Xw(home.lon), y = P.Y(home.lat);
+        const x = P.Xw(home.lon), y = P.Ym(home.lat, 8 * f);
         c.fillStyle = accent; c.globalAlpha = 0.25;
         c.beginPath(); c.arc(x, y, 7 * f, 0, Math.PI * 2); c.fill();
         c.globalAlpha = 1; c.fillStyle = text;

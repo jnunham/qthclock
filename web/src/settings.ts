@@ -3,7 +3,7 @@
 
 export type Preset = "balanced" | "map" | "spots" | "wall";
 export type Theme = "dark" | "ocean" | "slate" | "amber" | "phosphor" | "night" | "light"
-  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast" | "classic";
+  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast" | "classic" | "wasteland";
 export const THEMES: { id: Theme; label: string }[] = [
   { id: "dark", label: "Dark" }, { id: "ocean", label: "Ocean" }, { id: "slate", label: "Slate" },
   { id: "amber", label: "Amber" }, { id: "phosphor", label: "Phosphor" }, { id: "night", label: "Night (red)" },
@@ -12,6 +12,7 @@ export const THEMES: { id: Theme; label: string }[] = [
   { id: "tron", label: "Tron" }, { id: "vintage", label: "Vintage radio" }, { id: "solarized", label: "Solarized" },
   { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
   { id: "classic", label: "Classic (wall map)" },
+  { id: "wasteland", label: "Wasteland (green terminal)" },
 ];
 
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */

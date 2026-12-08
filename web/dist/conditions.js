@@ -60,7 +60,7 @@ function bandsRow(s, live, day) {
             key: "bands", title: "Bands open now", level: "good",
             status: busiest.length ? `Most DX on ${list(busiest.map(bandLabel))}` : `${open.length} open, up to ${bandLabel(top)}`,
             chips,
-            legend: "Last 15 min · brighter = more DX heard within 500 mi of you · dot = you were heard far away",
+            legend: "Last 15 min · brighter = more DX heard within 500 mi of you",
             detail: (ranked.length ? `Most DX heard near you: ${ranked.map((b, i) => `${bandLabel(b)} (${i ? dxOn(b) : n(dxOn(b))})`).join(", ")}. ` : "") +
                 `${open.length} band${open.length === 1 ? "" : "s"} open, up to ${bandLabel(top)}` +
                 (youOn.length === open.length ? "; you were heard far away on all of them" : youOn.length ? `; you were heard far away on ${list(youOn.map(bandLabel))}` : "") +

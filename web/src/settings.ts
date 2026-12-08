@@ -3,7 +3,8 @@
 
 export type Preset = "balanced" | "map" | "spots" | "wall";
 export type Theme = "dark" | "ocean" | "slate" | "amber" | "phosphor" | "night" | "light"
-  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast" | "classic" | "wasteland";
+  | "hacker" | "wargames" | "synthwave" | "tron" | "vintage" | "solarized" | "nord" | "contrast" | "classic" | "wasteland"
+  | "waifu" | "arch" | "catppuccin" | "dracula" | "gruvbox" | "tokyonight";
 export const THEMES: { id: Theme; label: string }[] = [
   { id: "dark", label: "Dark" }, { id: "ocean", label: "Ocean" }, { id: "slate", label: "Slate" },
   { id: "amber", label: "Amber" }, { id: "phosphor", label: "Phosphor" }, { id: "night", label: "Night (red)" },
@@ -13,6 +14,10 @@ export const THEMES: { id: Theme; label: string }[] = [
   { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
   { id: "classic", label: "Classic (wall map)" },
   { id: "wasteland", label: "Wasteland (green terminal)" },
+  { id: "waifu", label: "Waifu (pastel anime)" },
+  { id: "arch", label: "Arch (blue terminal)" },
+  { id: "catppuccin", label: "Catppuccin" }, { id: "dracula", label: "Dracula" },
+  { id: "gruvbox", label: "Gruvbox" }, { id: "tokyonight", label: "Tokyo Night" },
 ];
 
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */

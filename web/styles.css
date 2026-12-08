@@ -184,6 +184,74 @@
     repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px);
 }
 
+/* Waifu: pastel anime look. Sakura pink and lavender on cream, soft
+   rounded panels, a heart before each title and a sparkle after. No
+   characters or artwork: colours and shapes only. */
+:root[data-theme="waifu"] {
+  --bg: #fdeef5; --panel: #fff8fb; --panel-2: #ffe9f3; --line: #f6c9dd;
+  --text: #5b2a4c; --muted: #a2729a; --accent: #ff5fa8; --good: #2fb486; --fair: #e0952c; --poor: #e5484d;
+  --map-sea: #cfe6ff; --map-land: #ffe4f0; --map-border: rgba(196, 92, 150, 0.45); --map-grid: rgba(150, 110, 200, 0.14); --map-night-alpha: 0.2;
+  --map-coast: rgba(120, 130, 225, 0.7); --map-state: rgba(196, 92, 150, 0.2);
+  color-scheme: light;
+}
+:root[data-theme="waifu"] body { font-family: ui-rounded, "Nunito", "Varela Round", system-ui, sans-serif; }
+:root[data-theme="waifu"] .panel { border-radius: 1.1rem; border-color: #f6c9dd; box-shadow: 0 0.3rem 1rem rgba(255, 95, 168, 0.12); }
+:root[data-theme="waifu"] .panel h2 { color: #d9468f; }
+:root[data-theme="waifu"] .panel h2::before { content: "♡ "; color: #ff5fa8; }
+:root[data-theme="waifu"] .panel h2::after { content: " ✧"; color: #b48cf0; }
+:root[data-theme="waifu"] #topbar { background: linear-gradient(90deg, #ffe1ee, #efe3ff); border-color: #f6c9dd; }
+
+/* Arch: the Arch Linux blue on a near-black terminal. Monospace type and
+   titles in [ brackets ], like a tiling-WM status bar. */
+:root[data-theme="arch"] {
+  --bg: #0b0e11; --panel: #10151a; --panel-2: #161d24; --line: #1f2b36;
+  --text: #dbe3ea; --muted: #7f8e9b; --accent: #1793d1; --good: #4fc1f0; --fair: #e8c25a; --poor: #ef5f5f;
+  --map-sea: #0b0e11; --map-land: #132029; --map-border: rgba(23, 147, 209, 0.45); --map-grid: rgba(23, 147, 209, 0.07); --map-night-alpha: 0.55;
+  --map-coast: rgba(23, 147, 209, 0.85); --map-state: rgba(23, 147, 209, 0.18);
+}
+:root[data-theme="arch"] body { font-family: var(--mono); }
+:root[data-theme="arch"] .panel { border-radius: 0; border-color: #1f2b36; border-top: 2px solid #1793d1; }
+:root[data-theme="arch"] .panel h2 { color: #1793d1; }
+:root[data-theme="arch"] .panel h2::before { content: "[ "; color: var(--muted); }
+:root[data-theme="arch"] .panel h2::after { content: " ]"; color: var(--muted); }
+:root[data-theme="arch"] #topbar { border-radius: 0; border-color: #1f2b36; border-bottom: 2px solid #1793d1; }
+
+/* Popular desktop colour schemes (all MIT licensed). */
+/* Catppuccin Mocha. */
+:root[data-theme="catppuccin"] {
+  --bg: #11111b; --panel: #1e1e2e; --panel-2: #313244; --line: #45475a;
+  --text: #cdd6f4; --muted: #a6adc8; --accent: #cba6f7; --good: #a6e3a1; --fair: #f9e2af; --poor: #f38ba8;
+  --map-sea: #181825; --map-land: #313244; --map-border: rgba(180, 190, 254, 0.35); --map-grid: rgba(180, 190, 254, 0.06); --map-night-alpha: 0.5;
+  --map-coast: rgba(137, 180, 250, 0.7); --map-state: rgba(180, 190, 254, 0.15);
+}
+:root[data-theme="catppuccin"] .panel { border-radius: 0.9rem; }
+:root[data-theme="catppuccin"] .panel h2 { color: #89b4fa; }
+/* Dracula. */
+:root[data-theme="dracula"] {
+  --bg: #191a21; --panel: #282a36; --panel-2: #343746; --line: #44475a;
+  --text: #f8f8f2; --muted: #9aa5ce; --accent: #ff79c6; --good: #50fa7b; --fair: #f1fa8c; --poor: #ff5555;
+  --map-sea: #21222c; --map-land: #383a4a; --map-border: rgba(189, 147, 249, 0.4); --map-grid: rgba(189, 147, 249, 0.07); --map-night-alpha: 0.5;
+  --map-coast: rgba(139, 233, 253, 0.6); --map-state: rgba(189, 147, 249, 0.16);
+}
+:root[data-theme="dracula"] .panel h2 { color: #bd93f9; }
+/* Gruvbox (dark). */
+:root[data-theme="gruvbox"] {
+  --bg: #1d2021; --panel: #282828; --panel-2: #32302f; --line: #504945;
+  --text: #ebdbb2; --muted: #a89984; --accent: #fe8019; --good: #b8bb26; --fair: #fabd2f; --poor: #fb4934;
+  --map-sea: #1d2021; --map-land: #3c3836; --map-border: rgba(213, 196, 161, 0.35); --map-grid: rgba(213, 196, 161, 0.06); --map-night-alpha: 0.5;
+  --map-coast: rgba(131, 165, 152, 0.75); --map-state: rgba(213, 196, 161, 0.15);
+}
+:root[data-theme="gruvbox"] .panel { border-radius: 0.2rem; }
+:root[data-theme="gruvbox"] .panel h2 { color: #fabd2f; }
+/* Tokyo Night. */
+:root[data-theme="tokyonight"] {
+  --bg: #16161e; --panel: #1a1b26; --panel-2: #24283b; --line: #292e42;
+  --text: #c0caf5; --muted: #7a88b8; --accent: #7aa2f7; --good: #9ece6a; --fair: #e0af68; --poor: #f7768e;
+  --map-sea: #16161e; --map-land: #24283b; --map-border: rgba(122, 162, 247, 0.35); --map-grid: rgba(122, 162, 247, 0.06); --map-night-alpha: 0.5;
+  --map-coast: rgba(125, 207, 255, 0.6); --map-state: rgba(122, 162, 247, 0.15);
+}
+:root[data-theme="tokyonight"] .panel h2 { color: #bb9af7; }
+
 /* Solarized (dark). */
 :root[data-theme="solarized"] {
   --bg: #002b36; --panel: #073642; --panel-2: #0b3f4d; --line: #1d5563;
@@ -438,14 +506,11 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
   background: var(--panel-2); font-size: 0.78rem; }
 .orow .cell.dx { background: color-mix(in srgb, var(--c) var(--p), var(--panel-2)); color: #0b0f14; font-weight: 700; }
 .orow .cell.dx.lo { color: var(--text, #fff); font-weight: 600; } /* dim cell: light text */
-/* Dot: stations on that continent heard you. */
-.orow .cell.you::after { content: ""; position: absolute; top: 0.12rem; right: 0.15rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: var(--text, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); }
 .orow.quiet .chip { opacity: 0.45; }
 .orow.cur { outline: 1px solid var(--accent); border-radius: 0.3rem; }
 .orow.best .chip { box-shadow: 0 0 0 2px var(--c); font-weight: 800; }
 .olegend { display: flex; gap: 0.3rem 1rem; font-size: 0.7rem; margin-top: 0.3rem; flex-wrap: wrap; flex: 0 0 auto; }
 .olegend span { display: flex; align-items: center; gap: 0.35rem; }
-.olegend i.you { width: 0.4rem; height: 0.4rem; border-radius: 50%; display: inline-block; background: var(--text, #fff); }
 /* Short panels: smaller type, and the legend goes (hover the cells). */
 @container (max-height: 15rem) { .orow { font-size: 0.7rem; } .orow .cell { font-size: 0.66rem; } .openings .osum { font-size: 0.74rem; } }
 @container (max-height: 12rem) { .olegend { display: none; } }
@@ -473,9 +538,6 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .sw-chips span.l1 { border-color: color-mix(in srgb, var(--good) 55%, transparent); color: var(--text, #ddd); }
 .sw-chips span.l2 { border-color: var(--good); background: color-mix(in srgb, var(--good) 35%, transparent); color: var(--text, #fff); font-weight: 600; }
 .sw-chips span.l3 { border-color: var(--good); background: var(--good); color: #000; font-weight: 800; box-shadow: 0 0 0.45rem var(--good); }
-/* Dot: stations far away heard YOU on this band. */
-.sw-chips span.you::after { content: ""; position: absolute; left: 50%; bottom: 0.08rem; width: 0.28rem; height: 0.28rem; margin-left: -0.14rem; border-radius: 50%; background: var(--accent); }
-.sw-chips span.l3.you::after { background: #000; }
 .sw-legend { grid-column: 1 / -1; font-size: 0.62rem; color: var(--muted); margin-bottom: 0.1rem; }
 .sw-nums { font-size: 0.68rem; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .sw-nums span[title] { cursor: help; }

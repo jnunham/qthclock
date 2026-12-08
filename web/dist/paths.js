@@ -1,7 +1,7 @@
 import { modeGroup } from "./bands.js";
 /**
  * Live evidence of which bands are open from your QTH, shared by the
- * "Band openings" and "Band conditions" panels so they never disagree.
+ * "Bands now" and "Space weather" panels so they never disagree.
  *
  *  - heard you: stations that spotted YOUR signal (PSK Reporter / RBN).
  *    Direct proof the path works both for them and for you.
@@ -26,7 +26,7 @@ export function pathEvidence(spots, now, homeCountry) {
     const get = (b) => {
         let e = bands.get(b);
         if (!e)
-            bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), farKm: 0 }));
+            bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), dxBy: new Map(), farKm: 0 }));
         return e;
     };
     for (const s of spots) {
@@ -54,6 +54,9 @@ export function pathEvidence(spots, now, homeCountry) {
             e.hint.add(s.dxk);
             e.stations.add(s.dx);
             e.dx.add(s.dx);
+            const by = e.dxBy.get(s.dxk) ?? new Set();
+            by.add(s.dx);
+            e.dxBy.set(s.dxk, by);
             if (s.km != null)
                 e.farKm = Math.max(e.farKm, s.km);
         }

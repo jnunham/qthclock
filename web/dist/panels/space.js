@@ -28,7 +28,7 @@ function ago(at, now) {
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 /**
- * Band conditions: a plain-language verdict on what space weather is doing to
+ * Space weather: a plain-language verdict on what space weather is doing to
  * HF right now (upper bands, geomagnetic storms, flare blackouts, polar
  * absorption, sporadic E, 3-day outlook), with the raw numbers tucked into
  * one small line and the aurora / Kp charts shown only when there's room.
@@ -46,7 +46,7 @@ export class SpaceWeather {
         // Built once; updates only touch the parts that changed, so the aurora
         // image is never torn down and redrawn.
         this.el.innerHTML = `
-      <h2>Band conditions</h2>
+      <h2>Space weather</h2>
       <div class="sw-verdict"></div>
       <div class="sw-rows"></div>
       <div class="sw-nums muted"></div>
@@ -77,7 +77,11 @@ export class SpaceWeather {
         const home = this.cfg?.lat != null && this.cfg?.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
         const a = assess(s, home, now, { spots: ctx.spots, country: this.cfg?.country });
         this.set("verdict", `<div class="sw-head ${a.level}"><i></i><b>${a.level === "good" ? "Good" : a.level === "fair" ? "Fair" : "Poor"}</b><span>${esc(a.headline)}</span></div>`);
-        this.set("rows", a.rows.map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}${c.you ? " you" : ""}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}${c.you ? "; stations far away heard you" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
+        // Band-by-band detail lives in the "Bands now" panel; only show the
+        // band chips here when that panel isn't on screen.
+        const bandsPanel = document.querySelector(".panel.openings");
+        const bandsShown = !!bandsPanel && bandsPanel.offsetParent !== null;
+        this.set("rows", a.rows.filter((r) => !(bandsShown && r.key === "bands")).map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}${c.you ? " you" : ""}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}${c.you ? "; stations far away heard you" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
         // The numbers behind it, for those who want them (hover for meaning).
         const io = s.iono;
         const ioText = io

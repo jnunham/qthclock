@@ -3,11 +3,11 @@
 A shack display built around **your station**. It combines HamClock's at-a-glance operating info with DXLook-style live signal reports, but only shows what matters to you:
 
 - **My signal:** who is hearing you right now on each band, the **average signal report** you're getting (each station's latest report, averaged per mode), and the farthest station (PSK Reporter + RBN).
-- **Band openings:** for each band and continent, is there a path from your QTH right now (last 15 minutes)? A **solid** cell with a number means that many stations on that continent actually heard *you* (PSK Reporter / RBN) — direct evidence. An **outlined** cell is a hint: skimmers or cluster spotters within about 500 miles of you heard stations there with a signal a modest station could work (CW/RTTY ≥ 15 dB, FT8 ≥ −10 dB). Raw skimmer counts aren't shown, because big skimmers hundreds of miles away hear far more than you can. Refreshed once a minute.
+- **Bands now:** the one place for band-by-band information (last 15 minutes). For each band and continent, the number is how many DX stations there were heard *strongly* (a signal a modest station could work: CW/RTTY ≥ 15 dB, FT8 ≥ −10 dB) by skimmers and cluster spotters within about 500 miles of you; brighter means more. A **dot** in a cell means stations on that continent actually heard *you* (PSK Reporter / RBN). The busiest band is highlighted, and one summary line says it ("Most DX on 15 m · open up to 10 m · you were heard on 20, 15 m"). Raw skimmer totals aren't used, because big skimmers hear far more than you can. Refreshed once a minute; the rows shrink to fit the panel.
 - **On air:** the band and mode you're on, worked out from who's hearing you (like HamSpotter / HamAlert). No radio connection needed.
 - **DE / DX:** your location and the DX station's — any station you click (or, with Wavelog, your last QSO partner): local time, sunrise and sunset, short- and long-path bearing and distance.
 - **Map** of the whole world (flat, HamClock-style) with the gray line. Lines run from you to each **station hearing you** (the dot is where that station is); a white circle marks the DX. Colour = band. The gray line is a soft gradient through twilight.
-- **Band conditions**: a plain-language verdict (Good / Fair / Poor) on what space weather is doing to HF right now. First line: **which bands are open now**, measured rather than predicted: a strip of band chips, filled where far-away stations heard *you* and outlined where skimmers within ~500 miles of you heard strong DX, over the last 15 minutes (the same evidence as Band openings, so the two always agree). Only if there are no spots at all does it fall back to the nearest ionosonde's MUF or a solar-flux estimate, labelled as an estimate. Then one line each for geomagnetic storms, radio blackouts from solar flares, polar absorption and sporadic E (only when they matter), and the next 3 days. The raw numbers (SFI, Kp, solar wind, X-ray…) sit in one small line, with tooltips saying what each means; the aurora oval and Kp chart appear when the panel is tall enough.
+- **Space weather**: a plain-language verdict (Good / Fair / Poor) on what space weather is doing to HF right now, then one line each for geomagnetic storms, radio blackouts from solar flares, polar absorption and sporadic E (only when they matter), and the next 3 days. When the *Bands now* panel is switched off, it also shows a strip of band chips (brightest = most DX near you, dot = you were heard; the same evidence as Bands now, so the two always agree). With no spots at all, upper-band status falls back to the nearest ionosonde's MUF or a solar-flux estimate, labelled as an estimate. The raw numbers (SFI, Kp, solar wind, X-ray…) sit in one small line, with tooltips saying what each means; the aurora oval and Kp chart appear when the panel is tall enough.
 
 Optional integrations, off unless you turn them on (see [Plugins](#plugins-wavelog-and-dx-hunter)):
 
@@ -105,7 +105,7 @@ Press **s**, or click the gear, for layout, text size, theme and filters. Kiosk 
 
 QTHClock is built to run on a screen nobody touches:
 
-- **It follows you on the air.** The top bar shows the band and mode you're being spotted on (from PSK Reporter / RBN reports of your call over the last 10 minutes). The map fades the other bands, and "My signal" and "Band openings" highlight your band. To turn this off, untick Settings › On air › Follow my spots.
+- **It follows you on the air.** The top bar shows the band and mode you're being spotted on (from PSK Reporter / RBN reports of your call over the last 10 minutes). The map fades the other bands, and "My signal" and "Bands now" highlight your band. To turn this off, untick Settings › On air › Follow my spots.
 - **The DX box** shows a station you click on the map or in a list for 3 minutes. With the Wavelog plugin on, it otherwise shows your last QSO (for 2 hours). The farthest station hearing you is listed under "My signal".
 - **The whole world is always on the map**: from the north of Greenland (84°N) all the way to the South Pole, so Antarctic bases show too. The edge of the map is the 180° line, which runs through Fiji, Tonga, Kiribati and the Aleutians, so some of the Pacific (at least 12°, more on wide panels) is repeated at each side and those places always appear whole on at least one side (arcs that leave one edge carry on at the other). With the Classic map, the map starts below the hour ruler rather than under it. Zoom with the **+ / − / ⌂** buttons on the map (they hide when the mouse is idle) or from **Settings › Map zoom** on your phone; zooming centres on your QTH by default. Lines and dots get thicker on bigger screens. The map is drawn from Natural Earth 1:50m (public domain): land, lakes (so the Great Lakes and Michigan show properly), country borders, and state/province lines for the US, Canada, Australia and Brazil. The layers are downloaded once on first start (about 4 MB, from Natural Earth's GitHub) and packed into `data/basemap.json`. No internet on the Pi? Copy `ne_50m_land`, `ne_50m_lakes`, `ne_50m_admin_0_boundary_lines_land` and `ne_50m_admin_1_states_provinces_lines` (`.geojson`) into a folder and start QTHClock with `QTHCLOCK_NATURAL_EARTH=/that/folder` (add `ne_50m_admin_0_countries` too for the Classic map's coloured countries).
 - **Classic wall map** (**Settings › Map style**): a colourful, paper-map look instead of the theme's colours, with:
@@ -118,10 +118,10 @@ QTHClock is built to run on a screen nobody touches:
   Spots, arcs and everything else work the same. The **Classic (wall map)** theme (Settings › Theme) is made to match: deep navy panels, cream text, gold headings and clock. With that theme, Map style *Match theme* draws the Classic map too.
 
    The country shapes are downloaded once (about 3 MB, `data/countries.json`); until then, or offline, Classic shows plain land.
-- **It's calm.** The clock ticks every second; the map and panels redraw every 5 seconds, and "Band openings" once a minute. Nothing flashes.
+- **It's calm.** The clock ticks every second; the map and panels redraw every 5 seconds, and "Bands now" once a minute. Nothing flashes.
 - **Themes:** Dark, Ocean, Slate, Amber, Phosphor, Night (red) and Light, plus character themes: **Hacker** (Matrix green, terminal type, scan lines), **WarGames** (the NORAD big board, with a **DEFCON** readout driven by Kp: quiet sun DEFCON 5, severe storm DEFCON 1), **Synthwave**, **Tron**, **Vintage radio** (walnut and a glowing amber dial), **Solarized**, **Nord** and **High contrast** for reading across the room. Each restyles the map too. Pick one in Settings › Theme, or per screen with `?theme=wargames`.
 - **Distances** are in miles by default; switch to kilometres in Settings › Distances.
-- **The layout fits the screen.** The panels you have switched on are arranged so the map keeps a world-map shape and nothing is squeezed: on a wide wall layout, space weather gets a tall column beside the map; on other screens, "Band openings" and "Space weather" move under the map when that fits better.
+- **The layout fits the screen.** The panels you have switched on are arranged so the map keeps a world-map shape and nothing is squeezed: on a wide wall layout, space weather gets a tall column beside the map; on other screens, "Bands now" and "Space weather" move under the map when that fits better.
 - **You control it from any other device.** Open `https://<pi-address>:8073` on your phone or laptop and change settings there; the monitor updates instantly. Settings are stored on the server (`data/display.json`), not in one browser.
 - **It updates itself.** After a `git pull` and restart, open screens reload the new version automatically.
 - **Per-screen tweaks** go in the URL and only affect that screen, e.g. `http://localhost:8073/?scale=1.3&preset=balanced`.
@@ -192,7 +192,7 @@ Everything here is set from the browser (setup, Settings › Station and Setting
 | Key | Meaning |
 |---|---|
 | `callsign`, `grid` | Your station (asked for on first launch). Needed for "who hears me", distances and "near me". |
-| `nearKm` | The server keeps RBN/cluster spots whose spotter is within this distance of you (default 1500 km); "Band openings" then uses only spotters within about 500 miles. |
+| `nearKm` | The server keeps RBN/cluster spots whose spotter is within this distance of you (default 1500 km); "Bands now" then uses only spotters within about 500 miles. |
 | `pskreporter.topics` | MQTT topics; `{CALL}` becomes your callsign. Default: who hears you. |
 | `rbn.addrs` | `telnet.reversebeacon.net:7000` is CW/RTTY skimmers, `:7001` is FT8/FT4. Both are on by default; drop one if you never use those modes. |
 | `cluster` | Any DXSpider/AR-Cluster telnet node (off by default). |
@@ -226,7 +226,7 @@ Everything here is set from the browser (setup, Settings › Station and Setting
 | `server/internal/geo`, `solar`, `spots` | Grids and cty.dat, NOAA, hub |
 | `web/src/panels/dedx.ts` | DE / DX box |
 | `web/src/panels/bandsummary.ts` | My signal |
-| `web/src/panels/openings.ts` | Band openings |
+| `web/src/panels/openings.ts` | Bands now |
 | `web/src/panels/space.ts`, `server/internal/solar` | Space weather panel and the NOAA poller |
 | `web/src/layout.ts` | Chooses the screen layout |
 | `web/src/panels/qsos.ts` | Recent QSOs |
@@ -248,7 +248,7 @@ To add a panel: write a class with `el` and `update(ctx)`, add it to `sideItems`
 
 QTHClock is a thin layer over data that other hams and organisations collect and share for free. Thank you to:
 
-- **PSK Reporter**, created and run by Philip Gladstone, N1DQ, and the **PSK Reporter MQTT feed** at [mqtt.pskreporter.info](https://www.mqtt.pskreporter.info/), run by Tom, M0LTE, on donated hosting with Philip's permission. "My signal", "On air", the map lines and "Band openings" all come from these.
+- **PSK Reporter**, created and run by Philip Gladstone, N1DQ, and the **PSK Reporter MQTT feed** at [mqtt.pskreporter.info](https://www.mqtt.pskreporter.info/), run by Tom, M0LTE, on donated hosting with Philip's permission. "My signal", "On air", the map lines and "Bands now" all come from these.
 - The **[Reverse Beacon Network](https://www.reversebeacon.net/)** and its volunteer skimmer operators.
 - **DX cluster** node operators and the hams who post spots.
 - **[NOAA Space Weather Prediction Center](https://www.swpc.noaa.gov/)**: solar flux, K and A indices, X-ray flux, hemispheric power and the OVATION aurora forecast (US Government data).

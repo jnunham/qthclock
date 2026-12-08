@@ -403,20 +403,29 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .radio .onair-label { font-size: 0.7rem; font-weight: 700; letter-spacing: 0.08em; color: var(--good); }
 
 /* Bands open from here */
-.openings .orows { display: flex; flex-direction: column; gap: 0.08rem; }
-.orow { display: grid; grid-template-columns: 3.4rem repeat(6, 1fr); gap: 0.25rem; align-items: center; font-size: 0.82rem; }
-.orow.head { font-size: 0.7rem; letter-spacing: 0.06em; text-align: center; }
-.orow .cell { height: 1.02rem; border-radius: 0.25rem; text-align: center; line-height: 1.02rem; font-variant-numeric: tabular-nums;
-  background: var(--panel-2); color: transparent; }
-.orow .cell.you { background: var(--c); color: #0b0f14; font-weight: 700; }
-.orow .cell.hint { background: color-mix(in srgb, var(--c) 12%, var(--panel-2)); box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--c) 70%, transparent); }
-.olegend { display: flex; gap: 1rem; font-size: 0.72rem; margin-top: 0.35rem; flex-wrap: wrap; }
-.olegend span { display: flex; align-items: center; gap: 0.35rem; }
-.olegend i { width: 0.9rem; height: 0.7rem; border-radius: 0.2rem; display: inline-block; }
-.olegend i.you { background: var(--good); }
-.olegend i.hint { box-shadow: inset 0 0 0 1.5px var(--muted); }
+/* Bands now: rows share the panel's height and shrink to fit, so the
+   bottom bands and the legend are never cut off. */
+.openings { container-type: size; }
+.openings .osum { font-size: 0.82rem; margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.openings .orows { display: flex; flex-direction: column; gap: 0.08rem; flex: 1 1 0; min-height: 0; }
+.orow { display: grid; grid-template-columns: 3.4rem repeat(6, 1fr); gap: 0.25rem; align-items: center; font-size: 0.82rem; flex: 1 1 0; min-height: 0; max-height: 1.3rem; }
+.orow.head { font-size: 0.7rem; letter-spacing: 0.06em; text-align: center; flex: 0 0 auto; }
+.orow .chip { line-height: 1; padding-top: 0.05rem; padding-bottom: 0.05rem; }
+.orow .cell { position: relative; height: 100%; max-height: 1.02rem; min-height: 0.55rem; border-radius: 0.25rem; text-align: center; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+  background: var(--panel-2); font-size: 0.78rem; }
+.orow .cell.dx { background: color-mix(in srgb, var(--c) var(--p), var(--panel-2)); color: #0b0f14; font-weight: 700; }
+.orow .cell.dx.lo { color: var(--text, #fff); font-weight: 600; } /* dim cell: light text */
+/* Dot: stations on that continent heard you. */
+.orow .cell.you::after { content: ""; position: absolute; top: 0.12rem; right: 0.15rem; width: 0.32rem; height: 0.32rem; border-radius: 50%; background: var(--text, #fff); box-shadow: 0 0 0 1px rgba(0,0,0,0.6); }
 .orow.quiet .chip { opacity: 0.45; }
 .orow.cur { outline: 1px solid var(--accent); border-radius: 0.3rem; }
+.orow.best .chip { box-shadow: 0 0 0 2px var(--c); font-weight: 800; }
+.olegend { display: flex; gap: 0.3rem 1rem; font-size: 0.7rem; margin-top: 0.3rem; flex-wrap: wrap; flex: 0 0 auto; }
+.olegend span { display: flex; align-items: center; gap: 0.35rem; }
+.olegend i.you { width: 0.4rem; height: 0.4rem; border-radius: 50%; display: inline-block; background: var(--text, #fff); }
+/* Short panels: smaller type, and the legend goes (hover the cells). */
+@container (max-height: 15rem) { .orow { font-size: 0.7rem; } .orow .cell { font-size: 0.66rem; } .openings .osum { font-size: 0.74rem; } }
+@container (max-height: 12rem) { .olegend { display: none; } }
 .openings h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; float: right; }
 
 /* Space weather */

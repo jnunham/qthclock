@@ -3,7 +3,7 @@ import { modeGroup } from "./bands.js";
 
 /**
  * Live evidence of which bands are open from your QTH, shared by the
- * "Band openings" and "Band conditions" panels so they never disagree.
+ * "Bands now" and "Space weather" panels so they never disagree.
  *
  *  - heard you: stations that spotted YOUR signal (PSK Reporter / RBN).
  *    Direct proof the path works both for them and for you.
@@ -29,6 +29,7 @@ export interface BandEvidence {
   hint: Set<string>;             // continents heard strongly near me
   stations: Set<string>;         // distinct far-end stations (either kind)
   dx: Set<string>;               // distinct DX stations heard strongly near me: how busy the band is
+  dxBy: Map<string, Set<string>>; // continent -> those DX stations
   farKm: number;                 // longest path seen
 }
 
@@ -43,7 +44,7 @@ export function pathEvidence(spots: Spot[], now: number, homeCountry?: string): 
   let local = 0;
   const get = (b: string) => {
     let e = bands.get(b);
-    if (!e) bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), farKm: 0 }));
+    if (!e) bands.set(b, (e = { you: new Map(), hint: new Set(), stations: new Set(), dx: new Set(), dxBy: new Map(), farKm: 0 }));
     return e;
   };
   for (const s of spots) {
@@ -64,6 +65,9 @@ export function pathEvidence(spots: Spot[], now: number, homeCountry?: string): 
       e.hint.add(s.dxk);
       e.stations.add(s.dx);
       e.dx.add(s.dx);
+      const by = e.dxBy.get(s.dxk) ?? new Set<string>();
+      by.add(s.dx);
+      e.dxBy.set(s.dxk, by);
       if (s.km != null) e.farKm = Math.max(e.farKm, s.km);
     }
   }

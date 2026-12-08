@@ -40,7 +40,7 @@ export function initDrawer(cfg, get, editStation, set) {
       <div class="checks">
         ${checkbox("clock", "Clock")}${checkbox("space", "Space weather")}
         ${checkbox("dedx", "DE / DX")}${checkbox("mySignal", "My signal")}
-        ${checkbox("openings", "Band openings")}${checkbox("log", "QSOs (Wavelog plugin)")}
+        ${checkbox("openings", "Bands now")}${checkbox("log", "QSOs (Wavelog plugin)")}
         ${checkbox("needed", "DXCC needed (DX Hunter plugin)")}
         ${checkbox("arcs", "Lines to stations hearing me")}
         ${checkbox("grayline", "Gray line")}${checkbox("solar", "Solar numbers in top bar")}

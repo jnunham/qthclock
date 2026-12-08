@@ -14,7 +14,7 @@ const SHOW = [
     { key: "clock", label: "Clock", hint: "UTC and local time" },
     { key: "dedx", label: "DE / DX", hint: "your station and the DX you're looking at" },
     { key: "mySignal", label: "My signal", hint: "who hears you, and how well" },
-    { key: "openings", label: "Band openings", hint: "which bands are open from your QTH" },
+    { key: "openings", label: "Bands now", hint: "where the DX is, band by band" },
     { key: "space", label: "Space weather", hint: "SFI, K-index, aurora" },
     { key: "arcs", label: "Map: lines to stations hearing me", hint: "" },
     { key: "grayline", label: "Map: gray line", hint: "" },

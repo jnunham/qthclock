@@ -9,6 +9,10 @@ export const THEMES = [
     { id: "nord", label: "Nord" }, { id: "contrast", label: "High contrast" },
     { id: "classic", label: "Classic (wall map)" },
     { id: "wasteland", label: "Wasteland (green terminal)" },
+    { id: "waifu", label: "Waifu (pastel anime)" },
+    { id: "arch", label: "Arch (blue terminal)" },
+    { id: "catppuccin", label: "Catppuccin" }, { id: "dracula", label: "Dracula" },
+    { id: "gruvbox", label: "Gruvbox" }, { id: "tokyonight", label: "Tokyo Night" },
 ];
 /** Bump when saved settings need a one-time fix-up (see mergeSettings). */
 export const SETTINGS_VERSION = 3;

@@ -81,7 +81,7 @@ export class SpaceWeather {
         // band chips here when that panel isn't on screen.
         const bandsPanel = document.querySelector(".panel.openings");
         const bandsShown = !!bandsPanel && bandsPanel.offsetParent !== null;
-        this.set("rows", a.rows.filter((r) => !(bandsShown && r.key === "bands")).map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}${c.you ? " you" : ""}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}${c.you ? "; stations far away heard you" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
+        this.set("rows", a.rows.filter((r) => !(bandsShown && r.key === "bands")).map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
         // The numbers behind it, for those who want them (hover for meaning).
         const io = s.iono;
         const ioText = io

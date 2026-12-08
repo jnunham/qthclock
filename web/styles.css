@@ -161,6 +161,29 @@
 :root[data-theme="classic"] #topbar .utc { color: #ffd23f; }
 :root[data-theme="classic"] #legend { background: rgba(6, 21, 41, 0.82); }
 
+/* Wasteland: a glowing mint-green field terminal. Distinct from Hacker:
+   the map's land is filled solid dark green with bright borders, panel
+   titles sit on filled tabs, and the screen has a soft vignette as well as
+   faint scan lines. */
+:root[data-theme="wasteland"] {
+  --bg: #010904; --panel: #03140a; --panel-2: #062010; --line: #0f4d26;
+  --text: #1aff80; --muted: #13a85b; --accent: #a8ffd0; --good: #1aff80; --fair: #dcff4f; --poor: #ff6a3d;
+  --map-sea: #010d06; --map-land: #0a3a1c; --map-border: rgba(26, 255, 128, 0.55); --map-grid: rgba(26, 255, 128, 0.08); --map-night-alpha: 0.55;
+  --map-coast: rgba(26, 255, 128, 0.85); --map-state: rgba(26, 255, 128, 0.2);
+}
+:root[data-theme="wasteland"] body { font-family: var(--mono); text-shadow: 0 0 0.3rem rgba(26, 255, 128, 0.5); }
+:root[data-theme="wasteland"] .panel { border-radius: 0.2rem; border-color: rgba(26, 255, 128, 0.45); box-shadow: 0 0 0.6rem rgba(26, 255, 128, 0.12), inset 0 0 1.2rem rgba(26, 255, 128, 0.05); }
+:root[data-theme="wasteland"] .panel h2 { align-self: flex-start; width: fit-content; max-width: 100%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  background: var(--text); color: #021108; text-shadow: none; padding: 0.05rem 0.5rem; border-radius: 0.1rem; }
+:root[data-theme="wasteland"] .panel h2 span { color: #021108; opacity: 0.75; margin-left: 0.8rem; float: none !important; }
+:root[data-theme="wasteland"] #topbar { border-color: rgba(26, 255, 128, 0.45); background: linear-gradient(180deg, #052313, #03140a); }
+:root[data-theme="wasteland"] body::after {
+  content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 50;
+  background:
+    radial-gradient(ellipse at center, transparent 62%, rgba(0, 0, 0, 0.45) 100%),
+    repeating-linear-gradient(0deg, rgba(0, 0, 0, 0.14) 0 1px, transparent 1px 3px);
+}
+
 /* Solarized (dark). */
 :root[data-theme="solarized"] {
   --bg: #002b36; --panel: #073642; --panel-2: #0b3f4d; --line: #1d5563;

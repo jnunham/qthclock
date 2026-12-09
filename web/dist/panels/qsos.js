@@ -40,24 +40,26 @@ export class QSOPanel {
         }).join("")}</tbody></table>` + wlError);
         this.fit();
     }
-    /** Hide QSOs that would be cut off at the bottom of the panel: whole rows or none. */
+    /**
+     * Hide QSOs that would be cut off at the bottom of the panel: whole
+     * QSOs (both lines) or none. Hidden with visibility, touching only rows
+     * whose state changes, so an unchanged list doesn't relayout or repaint.
+     */
     fit() {
-        const rows = [...this.list.querySelectorAll("tr.q")];
-        rows.forEach((r) => r.style.display = "");
-        rows.forEach((r) => r.nextElementSibling?.classList.contains("where") && (r.nextElementSibling.style.display = ""));
         const box = this.el.getBoundingClientRect();
         if (!this.el.isConnected || box.height === 0)
-            return; // not on screen yet: nothing to measure
+            return; // not on screen yet
         const bottom = box.bottom - 4;
-        for (let i = rows.length - 1; i > 0; i--) {
-            const r = rows[i], w = r.nextElementSibling?.classList.contains("where") ? r.nextElementSibling : undefined;
+        const set = (el, want) => { if (el.style.visibility !== want)
+            el.style.visibility = want; };
+        this.list.querySelectorAll("tr.q").forEach((r, i) => {
+            const w = r.nextElementSibling?.classList.contains("where") ? r.nextElementSibling : undefined;
             const end = (w && getComputedStyle(w).display !== "none" ? w : r).getBoundingClientRect().bottom;
-            if (end <= bottom)
-                break;
-            r.style.display = "none";
+            const want = i === 0 || end <= bottom ? "" : "hidden";
+            set(r, want);
             if (w)
-                w.style.display = "none";
-        }
+                set(w, want);
+        });
     }
 }
 function esc(s) {

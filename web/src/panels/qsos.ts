@@ -43,22 +43,25 @@ export class QSOPanel implements Panel {
     this.fit();
   }
 
-  /** Hide QSOs that would be cut off at the bottom of the panel: whole rows or none. */
+  /**
+   * Hide QSOs that would be cut off at the bottom of the panel: whole
+   * QSOs (both lines) or none. Hidden with visibility, touching only rows
+   * whose state changes, so an unchanged list doesn't relayout or repaint.
+   */
   private fit(): void {
-    const rows = [...this.list.querySelectorAll<HTMLTableRowElement>("tr.q")];
-    rows.forEach((r) => r.style.display = "");
-    rows.forEach((r) => r.nextElementSibling?.classList.contains("where") && ((r.nextElementSibling as HTMLElement).style.display = ""));
     const box = this.el.getBoundingClientRect();
-    if (!this.el.isConnected || box.height === 0) return; // not on screen yet: nothing to measure
+    if (!this.el.isConnected || box.height === 0) return; // not on screen yet
     const bottom = box.bottom - 4;
-    for (let i = rows.length - 1; i > 0; i--) {
-      const r = rows[i], w = r.nextElementSibling?.classList.contains("where") ? r.nextElementSibling as HTMLElement : undefined;
+    const set = (el: HTMLElement, want: string) => { if (el.style.visibility !== want) el.style.visibility = want; };
+    this.list.querySelectorAll<HTMLTableRowElement>("tr.q").forEach((r, i) => {
+      const w = r.nextElementSibling?.classList.contains("where") ? r.nextElementSibling as HTMLElement : undefined;
       const end = (w && getComputedStyle(w).display !== "none" ? w : r).getBoundingClientRect().bottom;
-      if (end <= bottom) break;
-      r.style.display = "none";
-      if (w) w.style.display = "none";
-    }
+      const want = i === 0 || end <= bottom ? "" : "hidden";
+      set(r, want);
+      if (w) set(w, want);
+    });
   }
+
 }
 
 function esc(s: string): string {

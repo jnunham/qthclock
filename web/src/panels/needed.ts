@@ -100,15 +100,22 @@ export class NeededPanel implements Panel {
     });
   }
 
-  /** Hide stations that would be cut off at the bottom of the panel: whole rows or none. */
+  /**
+   * Hide stations that would be cut off at the bottom of the panel: whole
+   * rows or none. Rows are hidden with visibility (they keep their place in
+   * the layout), and only rows whose state changes are touched, so an
+   * unchanged list causes no relayout or repaint (which tore on the Pi).
+   */
   private fit(): void {
-    const rows = [...this.body.querySelectorAll<HTMLElement>("tr")];
-    rows.forEach((r) => r.style.display = "");
     const box = this.el.getBoundingClientRect();
     if (!this.el.isConnected || box.height === 0) return; // not on screen yet
     const bottom = box.bottom - 4;
-    for (let i = rows.length - 1; i > 0 && rows[i].getBoundingClientRect().bottom > bottom; i--) rows[i].style.display = "none";
+    this.body.querySelectorAll<HTMLElement>("tr").forEach((r, i) => {
+      const want = i === 0 || r.getBoundingClientRect().bottom <= bottom ? "" : "hidden";
+      if (r.style.visibility !== want) r.style.visibility = want;
+    });
   }
+
 }
 
 function pick(ctx: UpdateContext, s: NeededSpot) {

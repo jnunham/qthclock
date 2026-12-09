@@ -324,15 +324,44 @@ export class WorldMap implements Panel {
     const accent = css.getPropertyValue("--accent").trim() || "#4dabf7";
     const text = css.getPropertyValue("--text").trim() || "#fff";
     let shiftX = 0; // pixel offset of the copy being drawn (see P.copies)
-    // A label beside a marker at x: to its right, or to its left when it
-    // would run off the right edge of the map.
-    const label = (t: string, x: number, y: number, gap: number) => {
-      c.font = `600 ${Math.round(11 * f)}px system-ui, sans-serif`;
-      c.textBaseline = "middle";
+    const font = `600 ${Math.round(11 * f)}px system-ui, sans-serif`;
+    const lh = 12 * f; // label height
+    type Box = [number, number, number, number]; // x0, y0, x1, y1 (copy coordinates)
+    let taken: Box[] = []; // labels and markers already on the map (this copy)
+    const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
+    /**
+     * Where a label beside a marker at (x, y) can go without covering
+     * another label or marker: right, left, then above/below on either side.
+     * Undefined if nowhere is free (the marker still shows).
+     */
+    const spot = (t: string, x: number, y: number, gap: number): [number, number] | undefined => {
+      c.font = font;
       const tw = c.measureText(t).width;
-      const lx = x + shiftX + gap + tw > w - 3 ? x - gap - tw : x + gap;
-      c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,0.65)"; c.strokeText(t, lx, y);
-      c.fillStyle = text; c.fillText(t, lx, y);
+      const tries: [number, number][] = [
+        [x + gap, y], [x - gap - tw, y],
+        [x + gap * 0.6, y - lh], [x + gap * 0.6, y + lh],
+        [x - gap * 0.6 - tw, y - lh], [x - gap * 0.6 - tw, y + lh],
+        // Further out, for crowded spots.
+        [x + gap * 0.4, y - 2 * lh], [x + gap * 0.4, y + 2 * lh],
+        [x - gap * 0.4 - tw, y - 2 * lh], [x - gap * 0.4 - tw, y + 2 * lh],
+      ];
+      for (const [lx, ly] of tries) {
+        if (lx + shiftX < 2 || lx + shiftX + tw > w - 3 || ly - lh / 2 < P.top || ly + lh / 2 > h) continue;
+        const b: Box = [lx - 1, ly - lh / 2, lx + tw + 1, ly + lh / 2];
+        if (!hits(b)) { taken.push(b); return [lx, ly]; }
+      }
+      return undefined;
+    };
+    const write = (t: string, lx: number, ly: number) => {
+      c.font = font;
+      c.textBaseline = "middle";
+      c.lineWidth = 3; c.strokeStyle = "rgba(0,0,0,0.65)"; c.strokeText(t, lx, ly);
+      c.fillStyle = text; c.fillText(t, lx, ly);
+    };
+    // A label beside a marker, placed clear of the others; skipped if crowded.
+    const label = (t: string, x: number, y: number, gap: number) => {
+      const at = spot(t, x, y, gap);
+      if (at) write(t, at[0], at[1]);
     };
     if (s.show.grayline) {
       // Smooth gray line: recomputed once a minute, scaled onto the map.
@@ -368,6 +397,7 @@ export class WorldMap implements Panel {
       c.save();
       c.translate(off, 0);
       shiftX = off;
+      taken = [];
       // Adds a line to the current path (callers stroke many at once).
       const trace = (coords: LonLat[]) => {
         if (!keepLine(coords)) return;
@@ -434,19 +464,45 @@ export class WorldMap implements Panel {
       c.globalAlpha = 1;
       // DXCC you still need (DX Hunter): a gold diamond with the call, so a
       // glance at the map shows where the new ones are.
+      // The DX station's call gets first pick of where to go.
+      let dxAt: [number, number] | undefined, dxText = "";
+      if (ctx.dx && ctx.dx.lat != null && ctx.dx.lon != null && keep(ctx.dx.lon)) {
+        const x = P.Xw(ctx.dx.lon), y = P.Ym(ctx.dx.lat, 12 * f), rr = 10 * f;
+        taken.push([x - rr, y - rr, x + rr, y + rr]);
+        dxText = (ctx.dx.approx ? "≈ " : "") + ctx.dx.call;
+        dxAt = spot(dxText, x, y, 12 * f);
+      }
       if (s.show.needed) {
         const gold = css.getPropertyValue("--fair").trim() || "#ffd43b";
+        // Stations close together on screen share one marker, labelled
+        // with the first call and how many more ("J73AB +2"), so a busy
+        // corner of the map (the Caribbean, Europe) stays readable.
         const seen = new Set<string>();
+        const groups: { x: number; y: number; calls: string[] }[] = [];
+        const near = 11 * f;
         for (const n of ctx.dxhunter?.spots ?? []) {
           if (n.lat == null || n.lon == null || seen.has(n.call) || !keep(n.lon)) continue;
           seen.add(n.call);
-          const x = P.Xw(n.lon), y = P.Ym(n.lat, 9 * f), r = 5.5 * f;
+          const x = P.Xw(n.lon), y = P.Ym(n.lat, 9 * f);
+          const g = groups.find((g) => Math.abs(g.x - x) < near && Math.abs(g.y - y) < near);
+          if (g) g.calls.push(n.call);
+          else groups.push({ x, y, calls: [n.call] });
+        }
+        const r = 5.5 * f;
+        for (const g of groups) {
+          const { x, y } = g;
           c.beginPath();
           c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
           c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
           c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1 * f; c.stroke();
           c.globalAlpha = 1;
-          label(n.call, x, y, r + 4 * f);
+          taken.push([x - r, y - r, x + r, y + r]);
+        }
+        // Labels after all the markers, so none covers a diamond.
+        for (const g of groups) {
+          // The DX station's call is already on its reticle: name the others.
+          const calls = g.calls.filter((c) => c !== ctx.dx?.call);
+          if (calls.length) label(calls[0] + (calls.length > 1 ? ` +${calls.length - 1}` : ""), g.x, g.y, r + 4 * f);
         }
       }
       // The DX station (last QSO or clicked): a small reticle with its call,
@@ -468,7 +524,7 @@ export class WorldMap implements Panel {
           c.beginPath(); c.arc(x, y, r * 4.5, 0, Math.PI * 2); c.stroke();
           c.setLineDash([]);
         }
-        label((ctx.dx.approx ? "≈ " : "") + ctx.dx.call, x, y, r + 7 * f);
+        if (dxAt) write(dxText, dxAt[0], dxAt[1]);
       }
       if (classic) this.drawSky(c, P, ctx.now, f, label, keep);
       // Home: a small dot with a soft halo.

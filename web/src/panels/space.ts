@@ -88,7 +88,11 @@ export class SpaceWeather implements Panel {
 
     // The numbers behind it, for those who want them (hover for meaning).
     const io = s.iono;
-    const ioText = io
+    const map = s.ionoMap;
+    const ioText = map && (map.muf != null || map.fof2 != null)
+      ? `<span title="KC2G's ionosphere map read at your grid: every ionosonde's latest reading blended into the IRI model (prop.kc2g.com)${io ? `. Nearest sounder: ${esc(io.station.split(",")[0])}, ${km(io.km)}` : ""}">${
+          map.muf != null ? `MUF ${map.muf.toFixed(1)}` : ""}${map.muf != null && map.fof2 != null ? " · " : ""}${map.fof2 != null ? `foF2 ${map.fof2.toFixed(1)}` : ""} MHz (KC2G map)</span>`
+      : io
       ? `<span title="Nearest ionosonde with a usable reading (KC2G / GIRO), confidence ${io.cs}%${io.cs < 60 ? ", lower than usual" : ""}">ionosonde ${esc(io.station.split(",")[0])} ${km(io.km)} · ${ago(io.at, now)}${io.cs < 60 ? " (low confidence)" : ""}</span>`
       : `<span title="${esc(s.ionoNote ?? "No ionosonde data yet")}; upper-band status is estimated from solar flux">no nearby ionosonde: estimated</span>`;
     const n = (label: string, v: string, tip: string) => `<span title="${tip}">${label} ${v}</span>`;

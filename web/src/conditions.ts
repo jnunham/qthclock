@@ -38,7 +38,7 @@ export interface Assessment {
 // Band edges (MHz) for "highest band open".
 const BANDS: [string, number][] = [["10 m", 28], ["12 m", 24.9], ["15 m", 21], ["17 m", 18.068], ["20 m", 14], ["30 m", 10.1], ["40 m", 7]];
 
-function isDaytime(now: number, lat: number, lon: number): boolean {
+export function isDaytime(now: number, lat: number, lon: number): boolean {
   const t = sunTimes(new Date(now), lat, lon);
   if (t.kind !== "normal") return t.kind === "day";
   // rise/set are for the UTC day; handle a sunset that falls after UTC midnight.
@@ -48,6 +48,11 @@ function isDaytime(now: number, lat: number, lon: number): boolean {
 
 /** Highest band likely to support ~3000 km hops, from an ionosonde MUF or a solar-flux estimate. */
 function highestBand(s: Solar, day: boolean): { band: string; mhz: number; source: string } {
+  if (s.ionoMap?.muf != null) {
+    const muf = s.ionoMap.muf;
+    const b = BANDS.find(([, f]) => f <= muf) ?? BANDS[BANDS.length - 1];
+    return { band: b[0], mhz: b[1], source: `MUF ${muf.toFixed(1)} MHz for your grid (KC2G map)` };
+  }
   if (s.iono?.muf != null) {
     const muf = s.iono.muf;
     const b = BANDS.find(([, f]) => f <= muf) ?? BANDS[BANDS.length - 1];

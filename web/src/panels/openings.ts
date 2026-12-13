@@ -3,6 +3,8 @@ import type { Panel, ServerConfig, UpdateContext } from "../types.js";
 import { bandColor } from "../bands.js";
 import { HINT_RADIUS_KM, PATH_BANDS as BANDS, pathEvidence } from "../paths.js";
 import { km } from "../astro.js";
+import { ionosphere, verdict } from "../bandmodel.js";
+import { isDaytime } from "../conditions.js";
 
 const CONTINENTS = ["NA", "SA", "EU", "AF", "AS", "OC"] as const;
 const REFRESH_MS = 60_000;
@@ -15,9 +17,18 @@ const REFRESH_MS = 60_000;
  *    (a signal a modest station could work) by skimmers and spotters near
  *    you. Brighter = more.
  *  - The busiest band is highlighted and named in the summary line.
+ *  - The last column is each band's verdict: "Heard now" when DX is being
+ *    heard on it, otherwise what the ionosphere over your grid (KC2G's
+ *    map: MUF and foF2) says: open near & far, open for DX, marginal,
+ *    closed.
  * Uses the same evidence as the "Space weather" verdict, so they agree.
  * Refreshes once a minute.
  */
+function ionoText(iono: ReturnType<typeof ionosphere>): string {
+  if (!iono?.muf) return "";
+  return `<span title="From ${iono.from}">MUF <b>${iono.muf.toFixed(1)}</b>${iono.fof2 != null ? ` · foF2 <b>${iono.fof2.toFixed(1)}</b>` : ""} MHz</span><span class="muted"> · </span>`;
+}
+
 export class Openings implements Panel {
   el: HTMLElement;
   private sum: HTMLElement;
@@ -32,7 +43,7 @@ export class Openings implements Panel {
       <h2>Bands now <span class="muted">last 15 min</span></h2>
       <div class="osum"></div>
       <div class="orows"></div>
-      <div class="olegend muted"><span>number = DX stations heard strongly near you · brighter = more</span></div>`;
+      <div class="olegend muted"><span>number = DX stations heard strongly near you · brighter = more</span><span>last column: heard now, else the ionosphere over your grid</span></div>`;
     this.sum = this.el.querySelector(".osum")!;
     this.body = this.el.querySelector(".orows")!;
   }
@@ -44,6 +55,8 @@ export class Openings implements Panel {
     this.lastActive = active;
 
     const ev = pathEvidence(ctx.spots, ctx.now, this.cfg.country).bands;
+    const iono = ionosphere(ctx.solar);
+    const day = this.cfg.lat != null && this.cfg.lon != null && isDaytime(ctx.now, this.cfg.lat, this.cfg.lon);
     const dxOn = (b: string) => ev.get(b)?.dx.size ?? 0;
     const most = Math.max(0, ...BANDS.map(dxOn));
     const cellMax = Math.max(1, ...BANDS.flatMap((b) => CONTINENTS.map((c) => ev.get(b)?.dxBy.get(c)?.size ?? 0)));
@@ -52,13 +65,13 @@ export class Openings implements Panel {
     const top = [...open].reverse().find((b) => b !== "6m") ?? open[open.length - 1];
     const label = (b: string) => b.replace("m", " m");
 
-    morph(this.sum, !open.length
+    morph(this.sum, ionoText(iono) + (!open.length
       ? `<span class="muted">Nothing heard from your area in the last 15 minutes.</span>`
       : `${busiest.length ? `Most DX on <b>${busiest.map(label).join(", ")}</b>` : "No strong DX near you"}` +
-        `<span class="muted"> · open up to ${label(top)}</span>`);
+        `<span class="muted"> · open up to ${label(top)}</span>`));
 
     morph(this.body, `
-      <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}</div>
+      <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}<span class="vh">now</span></div>
       ${BANDS.map((band) => {
         const e = ev.get(band);
         const cls = [!e ? "quiet" : "", active === band ? "cur" : "", busiest.includes(band) ? "best" : ""].filter(Boolean).join(" ");
@@ -72,6 +85,10 @@ export class Openings implements Panel {
             const pct = Math.round(25 + 75 * Math.min(1, n / cellMax));
             return `<span class="cell dx${pct < 60 ? " lo" : ""}" style="--c:${bandColor(band)};--p:${pct}%" title="${tip} on ${band}">${n || ""}</span>`;
           }).join("")}
+          ${(() => {
+            const v = verdict(band, dxOn(band), iono, day);
+            return v ? `<span class="verdict ${v.cls}" title="${v.tip}">${v.short}</span>` : `<span class="verdict"></span>`;
+          })()}
         </div>`;
       }).join("")}`);
   }

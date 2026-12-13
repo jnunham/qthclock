@@ -84,6 +84,9 @@ type Report struct {
 	KpFc   []KpPoint  `json:"kpFc,omitempty"`   // NOAA's predicted 3-hour Kp
 	Scales []ScaleDay `json:"scales,omitempty"` // [0] = now, then forecast days
 	Iono   *Ionosonde `json:"iono,omitempty"`
+	// IonoMap is KC2G's assimilated ionosphere map read at the QTH (see
+	// ionomap.go): MUF and foF2 for your own grid.
+	IonoMap *IonoMap `json:"ionoMap,omitempty"`
 	// IonoNote says why there's no ionosonde reading (none nearby, or KC2G
 	// unreachable), so the screen can explain instead of going blank.
 	IonoNote string    `json:"ionoNote,omitempty"`
@@ -137,6 +140,9 @@ type Poller struct {
 	lat, lon float64
 	moved    bool      // home changed: re-pick the ionosonde
 	stations []ionoRow // last KC2G download
+	mufMap   []contour // KC2G's MUF(3000) contours
+	fof2Map  []contour // KC2G's foF2 contours
+	mapAt    time.Time
 }
 
 // NewPoller sets up the feeds for a QTH at lat, lon (degrees).
@@ -168,6 +174,9 @@ func NewPoller(lat, lon float64) *Poller {
 			onErr: func(r *Report, err error) {
 				r.Iono, r.IonoNote = nil, "can't reach KC2G for ionosonde data ("+err.Error()+")"
 			}},
+		// KC2G's assimilated maps are rebuilt every 15 minutes.
+		{name: "mufmap", url: kc2gMUFMap, every: 15 * time.Minute, apply: p.applyMap(false)},
+		{name: "fof2map", url: kc2gFoF2Map, every: 15 * time.Minute, apply: p.applyMap(true)},
 		// 5-minute cadence; every 10 minutes is enough for a display.
 		{name: "hpi", path: "text/aurora-nowcast-hemi-power.txt", every: 10 * time.Minute, apply: applyHPI},
 		{name: "xray", path: "json/goes/primary/xrays-6-hour.json", every: 10 * time.Minute, apply: applyXray},
@@ -199,6 +208,10 @@ func (p *Poller) Run(ctx context.Context, publish func(Report)) {
 		if p.moved {
 			p.moved = false
 			changed = p.pickIono(&r) || changed
+			if p.mufMap != nil || p.fof2Map != nil {
+				p.readMap(&r)
+				changed = true
+			}
 			hemi := "north"
 			if p.lat < 0 {
 				hemi = "south"

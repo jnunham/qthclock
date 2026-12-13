@@ -2,7 +2,7 @@ import { km, sunTimes } from "./astro.js";
 import { PATH_BANDS, pathEvidence } from "./paths.js";
 // Band edges (MHz) for "highest band open".
 const BANDS = [["10 m", 28], ["12 m", 24.9], ["15 m", 21], ["17 m", 18.068], ["20 m", 14], ["30 m", 10.1], ["40 m", 7]];
-function isDaytime(now, lat, lon) {
+export function isDaytime(now, lat, lon) {
     const t = sunTimes(new Date(now), lat, lon);
     if (t.kind !== "normal")
         return t.kind === "day";
@@ -12,6 +12,11 @@ function isDaytime(now, lat, lon) {
 }
 /** Highest band likely to support ~3000 km hops, from an ionosonde MUF or a solar-flux estimate. */
 function highestBand(s, day) {
+    if (s.ionoMap?.muf != null) {
+        const muf = s.ionoMap.muf;
+        const b = BANDS.find(([, f]) => f <= muf) ?? BANDS[BANDS.length - 1];
+        return { band: b[0], mhz: b[1], source: `MUF ${muf.toFixed(1)} MHz for your grid (KC2G map)` };
+    }
     if (s.iono?.muf != null) {
         const muf = s.iono.muf;
         const b = BANDS.find(([, f]) => f <= muf) ?? BANDS[BANDS.length - 1];

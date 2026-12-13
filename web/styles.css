@@ -517,6 +517,7 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .orow .verdict.dx { background: color-mix(in srgb, var(--good) 40%, var(--panel-2)); color: var(--text); }
 .orow .verdict.edge { background: color-mix(in srgb, var(--fair) 55%, var(--panel-2)); color: var(--text); }
 .orow .verdict.weak { background: var(--panel-2); color: var(--muted); }
+.orow .verdict.local { background: color-mix(in srgb, var(--accent) 30%, var(--panel-2)); color: var(--text); }
 .orow .verdict.closed { background: color-mix(in srgb, var(--poor) 25%, var(--panel-2)); color: var(--muted); }
 .orow.head .vh { text-align: center; }
 /* Closed bands with nothing heard, on one line. */

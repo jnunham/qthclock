@@ -3,8 +3,7 @@ import type { Panel, ServerConfig, UpdateContext } from "../types.js";
 import { bandColor } from "../bands.js";
 import { HINT_RADIUS_KM, PATH_BANDS as BANDS, pathEvidence } from "../paths.js";
 import { km } from "../astro.js";
-import { ionosphere, verdict } from "../bandmodel.js";
-import { isDaytime } from "../conditions.js";
+import { daylight, ionosphere, sunElevation, verdict } from "../bandmodel.js";
 
 const CONTINENTS = ["NA", "SA", "EU", "AF", "AS", "OC"] as const;
 const REFRESH_MS = 60_000;
@@ -51,7 +50,8 @@ export class Openings implements Panel {
 
   update(ctx: UpdateContext): void {
     const active = ctx.onAir?.band ?? "";
-    const ionoKey = JSON.stringify(ionosphere(ctx.solar) ?? null);
+    const ionoKey = JSON.stringify(ionosphere(ctx.solar) ?? null) +
+      (this.cfg.lat != null && this.cfg.lon != null ? daylight(sunElevation(ctx.now, this.cfg.lat, this.cfg.lon)) : "");
     if (ctx.now - this.last < REFRESH_MS && this.last && active === this.lastActive && ionoKey === this.lastIono) return;
     this.last = ctx.now;
     this.lastActive = active;
@@ -59,7 +59,8 @@ export class Openings implements Panel {
 
     const ev = pathEvidence(ctx.spots, ctx.now, this.cfg.country).bands;
     const iono = ionosphere(ctx.solar);
-    const day = this.cfg.lat != null && this.cfg.lon != null && isDaytime(ctx.now, this.cfg.lat, this.cfg.lon);
+    // Night unless we know where we are: then by the Sun's height here.
+    const when = this.cfg.lat != null && this.cfg.lon != null ? daylight(sunElevation(ctx.now, this.cfg.lat, this.cfg.lon)) : "night";
     const dxOn = (b: string) => ev.get(b)?.dx.size ?? 0;
     const most = Math.max(0, ...BANDS.map(dxOn));
     const cellMax = Math.max(1, ...BANDS.flatMap((b) => CONTINENTS.map((c) => ev.get(b)?.dxBy.get(c)?.size ?? 0)));
@@ -75,7 +76,7 @@ export class Openings implements Panel {
 
     // Bands that are closed (by the ionosphere over your grid) with nothing
     // heard are folded into one line, so the bands that matter get the room.
-    const isClosed = (b: string) => !ev.has(b) && verdict(b, 0, iono, day)?.cls === "closed";
+    const isClosed = (b: string) => !ev.has(b) && verdict(b, 0, iono, when)?.cls === "closed";
     const folded = BANDS.filter(isClosed);
     const shown = BANDS.filter((b) => !isClosed(b));
     morph(this.body, `
@@ -94,7 +95,7 @@ export class Openings implements Panel {
             return `<span class="cell dx${pct < 60 ? " lo" : ""}" style="--c:${bandColor(band)};--p:${pct}%" title="${tip} on ${band}">${n || ""}</span>`;
           }).join("")}
           ${(() => {
-            const v = verdict(band, dxOn(band), iono, day);
+            const v = verdict(band, dxOn(band), iono, when);
             return v ? `<span class="verdict ${v.cls}" title="${v.tip}">${v.short}</span>` : `<span class="verdict"></span>`;
           })()}
         </div>`;

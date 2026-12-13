@@ -35,12 +35,13 @@ export class Openings implements Panel {
   private body: HTMLElement;
   private last = 0;
   private lastActive = "";
+  private lastIono = "";
 
   constructor(private cfg: ServerConfig) {
     this.el = document.createElement("section");
     this.el.className = "panel openings";
     this.el.innerHTML = `
-      <h2>Bands now <span class="muted">last 15 min</span></h2>
+      <h2 title="Numbers: DX stations on each continent heard strongly within about 500 miles of you in the last 15 minutes (brighter = more). Last column: Heard now when DX is being heard on the band; otherwise what the ionosphere over your grid (KC2G map) says.">Bands now <span class="muted">last 15 min</span></h2>
       <div class="osum"></div>
       <div class="orows"></div>
       <div class="olegend muted"><span>number = DX stations heard strongly near you · brighter = more</span><span>last column: heard now, else the ionosphere over your grid</span></div>`;
@@ -50,9 +51,11 @@ export class Openings implements Panel {
 
   update(ctx: UpdateContext): void {
     const active = ctx.onAir?.band ?? "";
-    if (ctx.now - this.last < REFRESH_MS && this.last && active === this.lastActive) return;
+    const ionoKey = JSON.stringify(ionosphere(ctx.solar) ?? null);
+    if (ctx.now - this.last < REFRESH_MS && this.last && active === this.lastActive && ionoKey === this.lastIono) return;
     this.last = ctx.now;
     this.lastActive = active;
+    this.lastIono = ionoKey;
 
     const ev = pathEvidence(ctx.spots, ctx.now, this.cfg.country).bands;
     const iono = ionosphere(ctx.solar);
@@ -66,13 +69,18 @@ export class Openings implements Panel {
     const label = (b: string) => b.replace("m", " m");
 
     morph(this.sum, ionoText(iono) + (!open.length
-      ? `<span class="muted">Nothing heard from your area in the last 15 minutes.</span>`
+      ? `<span class="muted">Nothing heard nearby yet.</span>`
       : `${busiest.length ? `Most DX on <b>${busiest.map(label).join(", ")}</b>` : "No strong DX near you"}` +
         `<span class="muted"> · open up to ${label(top)}</span>`));
 
+    // Bands that are closed (by the ionosphere over your grid) with nothing
+    // heard are folded into one line, so the bands that matter get the room.
+    const isClosed = (b: string) => !ev.has(b) && verdict(b, 0, iono, day)?.cls === "closed";
+    const folded = BANDS.filter(isClosed);
+    const shown = BANDS.filter((b) => !isClosed(b));
     morph(this.body, `
       <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}<span class="vh">now</span></div>
-      ${BANDS.map((band) => {
+      ${shown.map((band) => {
         const e = ev.get(band);
         const cls = [!e ? "quiet" : "", active === band ? "cur" : "", busiest.includes(band) ? "best" : ""].filter(Boolean).join(" ");
         return `<div class="orow ${cls}">
@@ -90,6 +98,7 @@ export class Openings implements Panel {
             return v ? `<span class="verdict ${v.cls}" title="${v.tip}">${v.short}</span>` : `<span class="verdict"></span>`;
           })()}
         </div>`;
-      }).join("")}`);
+      }).join("")}
+      ${folded.length ? `<div class="orow folded" title="Above the MUF over your grid and nothing heard: ground wave and line of sight only"><span class="muted">Closed:</span><span>${folded.map((b) => b.replace("m", "")).join(" ")} m</span></div>` : ""}`);
   }
 }

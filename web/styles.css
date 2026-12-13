@@ -497,20 +497,21 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 /* Bands now: rows share the panel's height and shrink to fit, so the
    bottom bands and the legend are never cut off. */
 .openings { container-type: size; }
-.openings .osum { font-size: 0.82rem; margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.openings .orows { display: flex; flex-direction: column; gap: 0.08rem; flex: 1 1 0; min-height: 0; }
-.orow { display: grid; grid-template-columns: 3.4rem repeat(6, 1fr) 5.2rem; gap: 0.25rem; align-items: center; font-size: 0.82rem; flex: 1 1 0; min-height: 0; max-height: 1.3rem; }
-.orow.head { font-size: 0.7rem; letter-spacing: 0.06em; text-align: center; flex: 0 0 auto; }
-.orow .chip { line-height: 1; padding-top: 0.05rem; padding-bottom: 0.05rem; }
-.orow .cell { position: relative; height: 100%; max-height: 1.02rem; min-height: 0.55rem; border-radius: 0.25rem; text-align: center; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
-  background: var(--panel-2); font-size: 0.78rem; }
+.openings .osum { font-size: 0.86rem; margin-bottom: 0.3rem; line-height: 1.25;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.openings .orows { display: flex; flex-direction: column; gap: 0.12rem; flex: 1 1 0; min-height: 0; }
+.orow { display: grid; grid-template-columns: 3.6rem repeat(6, 1fr) 6rem; gap: 0.25rem; align-items: center; font-size: 0.88rem; flex: 1 1 0; min-height: 0; max-height: 1.6rem; }
+.orow.head { font-size: 0.74rem; letter-spacing: 0.06em; text-align: center; flex: 0 0 auto; }
+.orow .chip { line-height: 1.1; padding-top: 0.05rem; padding-bottom: 0.05rem; }
+.orow .cell { position: relative; height: 100%; max-height: 1.35rem; min-height: 0.8rem; border-radius: 0.25rem; text-align: center; display: flex; align-items: center; justify-content: center; font-variant-numeric: tabular-nums;
+  background: var(--panel-2); font-size: 0.84rem; }
 .orow .cell.dx { background: color-mix(in srgb, var(--c) var(--p), var(--panel-2)); color: #0b0f14; font-weight: 700; }
 .orow .cell.dx.lo { color: var(--text, #fff); font-weight: 600; } /* dim cell: light text */
-.orow.quiet .chip { opacity: 0.45; }
+.orow.quiet .chip { opacity: 0.55; }
 .orow.cur { outline: 1px solid var(--accent); border-radius: 0.3rem; }
 .orow.best .chip { box-shadow: 0 0 0 2px var(--c); font-weight: 800; }
 /* Verdict column: heard now, or the ionosphere over your grid. */
-.orow .verdict { font-size: 0.66rem; font-weight: 700; text-align: center; border-radius: 0.6rem; padding: 0.05rem 0.2rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.orow .verdict { font-size: 0.76rem; font-weight: 700; text-align: center; border-radius: 0.6rem; padding: 0.08rem 0.25rem; white-space: nowrap; }
 .orow .verdict.heard { background: var(--good); color: #0b0f14; }
 .orow .verdict.both { background: color-mix(in srgb, var(--good) 75%, transparent); color: #0b0f14; }
 .orow .verdict.dx { background: color-mix(in srgb, var(--good) 40%, var(--panel-2)); color: var(--text); }
@@ -518,12 +519,14 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 .orow .verdict.weak { background: var(--panel-2); color: var(--muted); }
 .orow .verdict.closed { background: color-mix(in srgb, var(--poor) 25%, var(--panel-2)); color: var(--muted); }
 .orow.head .vh { text-align: center; }
-.olegend { display: flex; gap: 0.3rem 1rem; font-size: 0.7rem; margin-top: 0.3rem; flex-wrap: wrap; flex: 0 0 auto; }
+/* Closed bands with nothing heard, on one line. */
+.orow.folded { display: flex; gap: 0.5rem; font-size: 0.84rem; flex: 0 0 auto; max-height: none; padding-top: 0.1rem; }
+.olegend { display: flex; gap: 0.3rem 1rem; font-size: 0.74rem; margin-top: 0.3rem; flex-wrap: wrap; flex: 0 0 auto; }
 .olegend span { display: flex; align-items: center; gap: 0.35rem; }
-/* Short panels: smaller type, and the legend goes (hover the cells). */
-@container (max-width: 24rem) { .orow { grid-template-columns: 2.9rem repeat(6, 1fr) 4.3rem; gap: 0.15rem; } .orow .verdict { font-size: 0.58rem; } }
-@container (max-height: 15rem) { .orow { font-size: 0.7rem; } .orow .cell { font-size: 0.66rem; } .openings .osum { font-size: 0.74rem; } }
-@container (max-height: 12rem) { .olegend { display: none; } }
+/* The legend only on roomy panels; elsewhere it's the title's tooltip. */
+@container (max-height: 24rem) { .olegend { display: none; } }
+@container (max-width: 24rem) { .orow { grid-template-columns: 3.1rem repeat(6, 1fr) 5.4rem; gap: 0.15rem; } .orow .verdict { font-size: 0.7rem; padding: 0.08rem 0.15rem; } }
+@container (max-height: 13rem) { .orow { font-size: 0.78rem; } .orow .cell { font-size: 0.74rem; } }
 .openings h2 span { text-transform: none; letter-spacing: 0; font-weight: 400; float: right; }
 
 /* Space weather */
@@ -581,10 +584,13 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
   .sw-charts { grid-template-columns: 1fr; grid-template-rows: minmax(0, 2.2fr) minmax(0, 1fr); }
 }
 .summary { container-type: inline-size; }
+.srow.head .short { display: none; }
 @container (max-width: 26rem) {
-  .srow { grid-template-columns: 3.2rem 1.8rem 6.8rem minmax(0, 1fr); }
-  .srow .track, .srow.head span:nth-child(2) { display: none; }
-  .srow.head span:nth-child(2) + span { grid-column: auto; }
+  .srow { grid-template-columns: 3.2rem 1.8rem 5.2rem minmax(0, 1fr); }
+  .srow.head .long { display: none; }
+  .srow.head .short { display: inline; }
+  .srow .track, .srow.head > span:nth-child(2) { display: none; }
+  .srow.head > span:nth-child(2) + span { grid-column: auto; }
 }
 
 /* DXCC needed (DX Hunter) */

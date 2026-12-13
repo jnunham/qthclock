@@ -54,6 +54,7 @@ export interface Solar {
   scales?: { date: string; r: NoaaScale; s: NoaaScale; g: NoaaScale }[]; // [0] = now
   iono?: { station: string; km: number; at: number; cs: number; ageMin?: number; muf?: number; fof2?: number; foes?: number; hmf2?: number };
   ionoNote?: string; // why there is no ionosonde reading
+  ionoMap?: { muf?: number; fof2?: number; at: number }; // KC2G's assimilated map read at the QTH
   aurora?: number;   // aurora image version
   updated: number;
 }

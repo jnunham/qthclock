@@ -1,7 +1,16 @@
 // Run with Node 24 after rebuilding web/dist. No browser or live feeds needed.
 import assert from "node:assert/strict";
 import { SpotStore } from "./dist/store.js";
-import { arcTo, groupByStyle } from "./dist/panels/map.js";
+import { arcTo, groupByStyle } from "./dist/map/geometry.js";
+
+import { projection } from "./dist/map/projection.js";
+
+const world = projection({}, 1920, 1080, { zoom: 0 });
+assert.equal(world.copies.length, 3);
+assert.equal(world.Xw(-179), world.Xw(181));
+const zoom = projection({ lat: 42, lon: -85 }, 1920, 1080, { zoom: 2, center: "home" });
+assert.equal(zoom.Xw(-85), 960);
+assert.equal(zoom.copies.length, 1);
 
 const store = new SpotStore();
 const now = 1_800_000_000_000;
@@ -58,3 +67,19 @@ bench("3k markers, three groupings", () => {
   for (let i = 0; i < 3; i++) groupByStyle(items);
 });
 bench("3k markers, shared grouping", () => groupByStyle(items));
+
+
+// Cross the retention limit and multiple compaction boundaries.
+const live = new SpotStore();
+for (let batch = 0; batch < 350; batch++) {
+  live.add(Array.from({ length: 100 }, (_, i) => ({ t: now, id: batch * 100 + i, rel: "me" })));
+}
+assert.equal(live.size, 30000);
+assert.equal(live.ratePerMin, 35000);
+const kept = live.filtered(settings, now);
+assert.equal(kept.length, 30000);
+assert.equal(kept.at(-1).id, 5000);
+assert.equal(kept[0].id, 34999);
+live.prune(Math.max(Date.now(), now) + 3600001);
+assert.equal(live.size, 0);
+assert.equal(live.ratePerMin, 0);

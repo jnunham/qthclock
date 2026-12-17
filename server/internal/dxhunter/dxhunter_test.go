@@ -17,7 +17,7 @@ const sample = `{"spots":[
 func TestFetchDashboard(t *testing.T) {
 	srv := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		u, pw, ok := r.BasicAuth()
-		if r.URL.Path != "/api/dashboard" || !ok || u != "op" || pw != "secret-pass" {
+		if r.URL.Path != "/api/v1/opportunities" || r.URL.Query().Get("limit") != "1" || !ok || u != "op" || pw != "secret-pass" {
 			w.WriteHeader(http.StatusUnauthorized)
 			return
 		}
@@ -57,5 +57,47 @@ func TestSetupNotFinished(t *testing.T) {
 	_, err := (&Poller{URL: srv.URL}).Fetch(context.Background())
 	if err == nil || !strings.Contains(err.Error(), "setup") {
 		t.Fatalf("want setup hint, got %v", err)
+	}
+}
+
+func TestLegacyFallback(t *testing.T) {
+	probes := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/dashboard" {
+			probes++
+			http.NotFound(w, r)
+			return
+		}
+		w.Write([]byte(sample))
+	}))
+	defer srv.Close()
+	p := &Poller{URL: srv.URL}
+	for range 2 {
+		st, err := p.Fetch(context.Background())
+		if err != nil || len(st.Spots) != 2 {
+			t.Fatal(st, err)
+		}
+	}
+	if probes != 1 {
+		t.Fatal(probes)
+	}
+}
+
+func TestStream(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.RequestURI() != "/api/v1/opportunities/stream?limit=1" {
+			t.Error(r.URL)
+		}
+		w.Header().Set("Content-Type", "text/event-stream")
+		w.Write([]byte("data: " + strings.ReplaceAll(sample, "\n", "") + "\n\n"))
+	}))
+	defer srv.Close()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	var got State
+	p := &Poller{URL: srv.URL, Stream: true, Max: 1, Publish: func(st State) { got = st; cancel() }}
+	p.Run(ctx)
+	if !got.OK || len(got.Spots) != 1 || got.Total != 2 {
+		t.Fatal(got)
 	}
 }

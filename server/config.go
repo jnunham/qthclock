@@ -51,6 +51,7 @@ type Config struct {
 	// right now, from a DX Hunter server (github.com/jnunham/dxhunter). Use
 	// the login you created in DX Hunter's setup wizard.
 	DXHunter struct {
+		Stream          bool   `json:"stream"`
 		Enabled         bool   `json:"enabled"`
 		URL             string `json:"url"`
 		Username        string `json:"username"`

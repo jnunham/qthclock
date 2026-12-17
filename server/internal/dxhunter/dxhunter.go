@@ -5,6 +5,7 @@
 package dxhunter
 
 import (
+	"bufio"
 	"context"
 	"crypto/tls"
 	"encoding/json"
@@ -78,6 +79,8 @@ type dashboard struct {
 }
 
 type Poller struct {
+	Stream        bool
+	legacyUntil   time.Time
 	URL           string // e.g. https://192.0.2.10:8096
 	Username      string
 	Password      string
@@ -109,12 +112,23 @@ func (p *Poller) init() {
 	}
 }
 
-// Fetch reads the dashboard once. Used by Run and by `qthclock -check-dxhunter`.
+// Fetch prefers a bounded display response and supports older dashboard-only servers. Used by Run and by `qthclock -check-dxhunter`.
 func (p *Poller) Fetch(ctx context.Context) (State, error) {
 	p.init()
 	now := time.Now()
 	st := State{At: now.UnixMilli(), Spots: []Spot{}}
-	url := strings.TrimRight(strings.TrimSpace(p.URL), "/") + "/api/dashboard"
+	if now.Before(p.legacyUntil) {
+		return p.fetch(ctx, "/api/dashboard", st)
+	}
+	return p.fetch(ctx, p.endpoint(""), st)
+}
+
+func (p *Poller) endpoint(suffix string) string {
+	return fmt.Sprintf("/api/v1/opportunities%s?limit=%d", suffix, min(p.Max, 250))
+}
+
+func (p *Poller) fetch(ctx context.Context, path string, st State) (State, error) {
+	url := strings.TrimRight(strings.TrimSpace(p.URL), "/") + path
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return st, fmt.Errorf("bad DX Hunter url %q: %w", p.URL, err)
@@ -132,6 +146,13 @@ func (p *Poller) Fetch(ctx context.Context) (State, error) {
 	defer res.Body.Close()
 	switch res.StatusCode {
 	case http.StatusOK:
+	case http.StatusNotFound, http.StatusMethodNotAllowed:
+		if path != "/api/dashboard" {
+			res.Body.Close()
+			p.legacyUntil = time.Now().Add(10 * time.Minute)
+			return p.fetch(ctx, "/api/dashboard", st)
+		}
+		return st, fmt.Errorf("DX Hunter answered HTTP %d", res.StatusCode)
 	case http.StatusUnauthorized:
 		return st, errors.New("DX Hunter rejected the username or password")
 	case http.StatusConflict:
@@ -143,6 +164,11 @@ func (p *Poller) Fetch(ctx context.Context) (State, error) {
 	if err := json.NewDecoder(io.LimitReader(res.Body, 8<<20)).Decode(&d); err != nil {
 		return st, fmt.Errorf("unexpected reply from DX Hunter (is the url right?): %w", err)
 	}
+	return p.state(d, st), nil
+}
+
+func (p *Poller) state(d dashboard, st State) State {
+	now := time.UnixMilli(st.At)
 	st.OK, st.Profile, st.Sync, st.Stats, st.Total = true, d.Profile, d.Sync, d.Stats, d.Visible
 	for _, s := range d.Spots {
 		if len(st.Spots) == p.Max {
@@ -159,7 +185,52 @@ func (p *Poller) Fetch(ctx context.Context) (State, error) {
 		}
 		st.Spots = append(st.Spots, sp)
 	}
-	return st, nil
+	return st
+}
+
+// The optional stream sends one compact JSON snapshot per data line.
+// A stalled proxy must not leave stale opportunities on the display.
+func (p *Poller) stream(ctx context.Context) {
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	url := strings.TrimRight(strings.TrimSpace(p.URL), "/") + p.endpoint("/stream")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	if err != nil {
+		return
+	}
+	req.SetBasicAuth(p.Username, p.Password)
+	req.Header.Set("Accept", "text/event-stream")
+	client := *p.client
+	client.Timeout = 0
+	watchdog := time.AfterFunc(20*time.Second, cancel)
+	defer watchdog.Stop()
+	res, err := client.Do(req)
+	if err != nil {
+		return
+	}
+	defer res.Body.Close()
+	if res.StatusCode != http.StatusOK || !strings.HasPrefix(res.Header.Get("Content-Type"), "text/event-stream") {
+		return
+	}
+	scanner := bufio.NewScanner(res.Body)
+	scanner.Buffer(nil, 8<<20)
+	for scanner.Scan() {
+		data, ok := strings.CutPrefix(scanner.Text(), "data:")
+		if !ok {
+			continue
+		}
+		var d dashboard
+		if json.Unmarshal([]byte(data), &d) != nil {
+			return
+		}
+		watchdog.Reset(20 * time.Second)
+		if p.Publish != nil {
+			p.Publish(p.state(d, State{At: time.Now().UnixMilli(), Spots: []Spot{}}))
+		}
+		if ctx.Err() != nil {
+			return
+		}
+	}
 }
 
 // Run polls until ctx is cancelled. Errors are published (so the panel can
@@ -169,6 +240,12 @@ func (p *Poller) Run(ctx context.Context) {
 	wait := p.Interval
 	lastErr := ""
 	for {
+		if p.Stream && !time.Now().Before(p.legacyUntil) {
+			p.stream(ctx)
+			if ctx.Err() != nil {
+				return
+			}
+		}
 		st, err := p.Fetch(ctx)
 		if ctx.Err() != nil {
 			return

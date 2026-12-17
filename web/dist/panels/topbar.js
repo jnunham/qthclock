@@ -37,15 +37,18 @@ export class TopBar {
     }
     defcon;
     needed;
-    update(ctx) {
+    clock(now) {
         const s = this.settings();
-        const d = new Date(ctx.now);
+        const d = new Date(now);
         const clockEl = this.el.querySelector(".clock");
         clockEl.hidden = !s.show.clock;
         morph(this.utc, `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}<span class="sec">:${pad(d.getUTCSeconds())}</span> <span class="z">UTC</span>`);
         this.local.textContent =
             d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", timeZone: "UTC" }) +
                 " · local " + d.toLocaleTimeString(undefined, { hour: "2-digit", minute: "2-digit" });
+    }
+    update(ctx) {
+        const s = this.settings();
         // What you're being heard on, worked out from your PSK Reporter / RBN spots.
         const o = ctx.onAir;
         if (o) {

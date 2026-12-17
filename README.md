@@ -169,6 +169,11 @@ If you run [DX Hunter](https://github.com/jnunham/dxhunter), QTHClock can show t
 
 DX Hunter decides what counts as "needed" (ATNO, unconfirmed, band or digital DXCC) and which receivers count, from its own filters. Turn it on in **Settings › Plugins › DX Hunter** with DX Hunter's address (e.g. `https://192.0.2.10:8096`) and the username and password you created in DX Hunter's setup wizard. Leave *Accept a self-signed HTTPS certificate* ticked: DX Hunter makes its own. `./qthclock -check-dxhunter` tests the connection from a terminal. The panel itself can be hidden under Settings › Panels.
 
+By default the plugin requests just the first `maxSpots` opportunities (12 by default, up to 250) every `intervalSeconds` seconds. Older servers automatically use the dashboard endpoint. For faster updates set `"stream": true` inside `dxhunter` in your config file and restart QTHClock. The optional stream sends a snapshot every three seconds. If streaming fails, QTHClock polls and retries.
+
+After building the frontend with `make web`, run `node web/performance.mjs` with Node 24 to check display windows, spot retention, map projection, style groups and arc eviction.
+
+
 ## Being polite to the data sources
 
 QTHClock is one server shared by every screen you open; browsers never contact outside services. What the server uses:
@@ -179,7 +184,7 @@ QTHClock is one server shared by every screen you open; browsers never contact o
 | Reverse Beacon Network / DX cluster | One telnet connection each | Pushed live; reconnects back off up to 2 min |
 | NOAA SWPC | Small JSON/text files with conditional requests (ETag / If-Modified-Since, so unchanged files cost a 304 with no body) and an identifying User-Agent | Solar flux hourly; Kp 3-hour table every 30 min; Kp now, X-ray and hemispheric power every 10 min; aurora image every 15 min. Errors back off up to an hour |
 | Wavelog (your server, only if the plugin is on) | v2: newest 10 QSOs; classic key: full export once, then only new QSOs | Every minute; errors back off up to 10 min |
-| DX Hunter (your server, only if the plugin is on) | Its dashboard: needed DXCC on the air and your totals | Every 15 seconds; errors back off up to 5 min |
+| DX Hunter (your server, only if the plugin is on) | Needed DXCC on the air and your totals | Every 15 seconds by default, optional live stream |
 | NOAA SWPC, extra feeds | Solar wind speed and Bt/Bz (1-minute summaries), 3-day Kp forecast, R/S/G scales, daily sunspot number | Wind and IMF every 5 min; scales 30 min; Kp forecast hourly; sunspots every 6 h |
 | KC2G ionosonde summary (GIRO data) | One file listing every station's latest reading; QTHClock picks the nearest station within 2,500 km with a reading under an hour old and confidence ≥ 60, else under 3 hours and confidence ≥ 40. If none qualifies or KC2G can't be reached, the panel says so and estimates from solar flux instead | Every 10 min; errors back off up to an hour |
 | KC2G ionosphere maps ([prop.kc2g.com](https://prop.kc2g.com), funded by WWROF; data from ionosonde operators via GIRO and INGV) | The assimilated MUF(3000) and foF2 maps (every ionosonde blended into the IRI model), as contour lines at the band edges. QTHClock reads them at your grid, so you get MUF and foF2 for your own location even when the nearest sounder is far away. Used ahead of the nearest-ionosonde reading | Every 15 min (the maps are rebuilt every 15 min) |
@@ -209,7 +214,7 @@ Everything here is set from the browser (setup, Settings › Station and Setting
  NOAA SWPC (10 min) ───────────────►  │
                                       │ "near" spotter within nearKm of my QTH
                                       └ anything else is dropped
- * optional plugins: Wavelog (QSOs), DX Hunter (DXCC needed, polled every 15 s)
+ * optional plugins: Wavelog (QSOs), DX Hunter (DXCC needed, polling or live stream)
 ```
 
 - Every feed is a push stream, so nothing is polled. Spots reach the screen in batches four times a second.

@@ -335,7 +335,7 @@ func (s *station) newDXHunter(cfg Config) *dxhunter.Poller {
 	return &dxhunter.Poller{URL: cfg.DXHunter.URL, Username: cfg.DXHunter.Username, Password: cfg.DXHunter.Password,
 		SkipTLSVerify: cfg.DXHunter.SkipTLSVerify, CertSHA256: cfg.DXHunter.CertSHA256,
 		OnPin: func(fp string) { s.savePin("dxhunter", cfg.DXHunter.URL, fp) }, Interval: time.Duration(cfg.DXHunter.IntervalSeconds) * time.Second,
-		Max: cfg.DXHunter.MaxSpots,
+		Max: cfg.DXHunter.MaxSpots, Stream: cfg.DXHunter.Stream,
 		Locate: func(sp *dxhunter.Spot) {
 			if cty == nil {
 				return

@@ -143,10 +143,11 @@ async function main() {
   initDrawer(cfg, get, () => showSetup(cfg, false), commit);
   initMapControls(get, commit);
 
+  let radioDirty = true;
   connectStream({
-    snapshot: (list) => store.replace(list),
-    spots: (batch) => store.add(batch),
-    solar: (s) => (solar = s),
+    snapshot: (list) => { store.replace(list); radioDirty = true; },
+    spots: (batch) => { store.add(batch); radioDirty = true; },
+    solar: (s) => { solar = s; radioDirty = true; },
     qsos: (q) => {
       qsos = q;
       refresh();
@@ -177,6 +178,7 @@ async function main() {
     },
     status: async (ok) => {
       connected = ok;
+      radioDirty = true;
       // Hands-off updates: if the server restarted (e.g. after a git pull),
       // reload so the monitor runs the new version without anyone touching it.
       if (ok) {
@@ -201,6 +203,10 @@ async function main() {
     if (!force && now - lastTick < 1000) return;
     lastTick = now;
     const slow = force || now - lastSlow >= SLOW_MS;
+    if (!topbar.el.hidden) topbar.clock(now);
+    // Quiet second: avoid rebuilding arrays and radio summaries for a clock tick.
+    if (!slow && !radioDirty) return;
+    radioDirty = false;
     store.prune(now);
 
     // Band/mode you're on, from your own spots; the display follows it.
@@ -227,7 +233,7 @@ async function main() {
       now, spots, allCount: store.size, ratePerMin: store.ratePerMin,
       solar, connected, dx, select, qsos, wavelog, dxhunter, onAir, active,
     };
-    run(topbar, ctx); // the clock: small, every second
+    run(topbar, ctx);
     if (slow) {
       lastSlow = now;
       // The rest one panel per animation frame (see drain), newest data wins.

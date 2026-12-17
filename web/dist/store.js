@@ -3,37 +3,47 @@ const HARD_AGE_MS = 60 * 60 * 1000;
 /** Holds recent spots in arrival order (oldest first). */
 export class SpotStore {
     spots = [];
-    arrivals = []; // local receive times, for the rate meter
+    head = 0;
+    arrivals = [];
+    rate = 0;
     replace(list) {
+        this.head = 0;
         this.spots = list.slice(-HARD_MAX);
     }
     add(batch) {
-        const now = Date.now();
-        for (let i = 0; i < batch.length; i++)
-            this.arrivals.push(now);
+        if (!batch.length)
+            return;
+        this.arrivals.push({ at: Date.now(), count: batch.length });
+        this.rate += batch.length;
         this.spots.push(...batch);
-        if (this.spots.length > HARD_MAX)
-            this.spots = this.spots.slice(-HARD_MAX);
+        this.head = Math.max(this.head, this.spots.length - HARD_MAX);
+        this.compact();
+    }
+    // Reclaim discarded entries in chunks, instead of copying 30k references every batch.
+    compact() {
+        if (this.head >= 2048 || this.head === this.spots.length) {
+            this.spots = this.spots.slice(this.head);
+            this.head = 0;
+        }
     }
     prune(now) {
         const cut = now - HARD_AGE_MS;
-        let i = 0;
-        while (i < this.spots.length && this.spots[i].t < cut)
-            i++;
-        if (i)
-            this.spots = this.spots.slice(i);
+        while (this.head < this.spots.length && this.spots[this.head].t < cut)
+            this.head++;
+        this.compact();
         const rcut = now - 60_000;
         let j = 0;
-        while (j < this.arrivals.length && this.arrivals[j] < rcut)
-            j++;
+        while (j < this.arrivals.length && this.arrivals[j].at < rcut) {
+            this.rate -= this.arrivals[j++].count;
+        }
         if (j)
-            this.arrivals = this.arrivals.slice(j);
+            this.arrivals.splice(0, j);
     }
     get size() {
-        return this.spots.length;
+        return this.spots.length - this.head;
     }
     get ratePerMin() {
-        return this.arrivals.length;
+        return this.rate;
     }
     /** On-air detection always needs ten minutes, even on a shorter display window. */
     displayWindows(s, now) {
@@ -46,7 +56,7 @@ export class SpotStore {
         const cut = now - s.maxAgeMin * 60_000;
         const nearCut = now - 15 * 60_000; // "Bands now" always looks at 15 minutes
         const out = [];
-        for (let i = this.spots.length - 1; i >= 0; i--) {
+        for (let i = this.spots.length - 1; i >= this.head; i--) {
             const sp = this.spots[i];
             if (sp.t < (sp.rel === "near" ? nearCut : cut))
                 continue;

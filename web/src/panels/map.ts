@@ -1,6 +1,7 @@
-import type { DXSelection, Panel, ServerConfig, Spot, UpdateContext } from "../types.js";
-import type { MapView, Settings } from "../settings.js";
-import { bandColor } from "../bands.js";
+import type { DXSelection, Panel, ServerConfig, UpdateContext } from "../types.js";
+import type { Settings } from "../settings.js";
+import { buildGeometry, groupByStyle, type Dot, type LonLat } from "../map/geometry.js";
+import { projection } from "../map/projection.js";
 import { greatCircle, moonPosition, nightImage, sunPosition, twilightImage } from "../geo.js";
 import { loadCountries, loadWorld, type Country, type World } from "../world.js";
 
@@ -30,86 +31,7 @@ function rulerHeight(f: number): number {
 /** Military time-zone letters for nominal zones −12…+12 (J is skipped). */
 const ZONE_LETTERS = "YXWVUTSRQPON" + "Z" + "ABCDEFGHIKLM";
 
-const MAX_ARCS = 1200;
 export const MAX_ZOOM_STEPS = 4;
-
-/**
- * The map always spans all 360° of longitude across the panel. How much
- * latitude shows depends on the panel's shape: a wide, short panel shows
- * about 70°N to 40°S (everywhere you'll realistically spot), a taller one
- * shows more, up to pole to pole. Only if the panel is extremely wide does
- * the map stop filling the width, rather than cropping more than that.
- */
-/**
- * The part of the world that must always be on screen at zoom 0: from the
- * north of Greenland and Svalbard (84°N) all the way to the South Pole
- * (Antarctic bases, including the Pole station itself).
- */
-const NORTH = 84, SOUTH = -90, MIN_LAT_SPAN = NORTH - SOUTH;
-/**
- * Degrees of the Pacific repeated at each side of the map, so Fiji, Tonga,
- * Kiribati, the Aleutians and Chukotka, which straddle the 180° line at the
- * map's edge, always appear whole on at least one side. Wide panels repeat
- * more (the map is sized to fit pole to pole).
- */
-const OVERLAP = 12;
-/** Never repeat more than this much (very wide, short panels crop the far south instead). */
-const MAX_OVERLAP = 90;
-
-type LonLat = [number, number];
-interface Arc { coords: LonLat[]; color: string; op: number }
-interface Dot { lon: number; lat: number; color: string; op: number; call: string; grid?: string; spot: Spot }
-
-/** What the map draws: a line from my QTH to each station hearing me, and a dot where it is. */
-// Great-circle lines are the same every redraw for a station that hasn't
-// moved: work each out once (the trig adds up with thousands of spots).
-const arcCache = new Map<string, LonLat[]>();
-export function arcTo(home: { lat: number; lon: number }, lat: number, lon: number): LonLat[] {
-  const key = `${home.lat},${home.lon}|${lat},${lon}`;
-  let a = arcCache.get(key);
-  if (!a) {
-    // Evict only the oldest path so other stations stay warm.
-    if (arcCache.size >= 5000) arcCache.delete(arcCache.keys().next().value!);
-    a = greatCircle(home.lat, home.lon, lat, lon, 32);
-    arcCache.set(key, a);
-  }
-  return a;
-}
-
-// Group by colour and (rounded) brightness: one canvas call per group
-// instead of one per line or dot, which is what made redraws slow.
-export function groupByStyle<T extends { color: string; op: number }>(items: T[]) {
-  const m = new Map<string, { color: string; op: number; items: T[] }>();
-  for (const it of items) {
-    const op = Math.round(it.op * 10) / 10;
-    const key = it.color + "|" + op;
-    let g = m.get(key);
-    if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
-    g.items.push(it);
-  }
-  return [...m.values()];
-}
-
-function buildGeometry(spots: Spot[], now: number, maxAgeMin: number, arcs: boolean, home?: { lat: number; lon: number }, activeBand?: string) {
-  const span = maxAgeMin * 60_000;
-  const lines = new Map<string, Arc>(); // one line per station and band
-  const dots = new Map<string, Dot>();
-  for (const s of spots) {
-    if (s.rel !== "me") continue;
-    // Fade with age; bands you're not on fade into the background.
-    const op = Math.max(0.25, 1 - (now - s.t) / span) * (activeBand && s.b !== activeBand ? 0.22 : 1);
-    const color = bandColor(s.b);
-    const far = { call: s.de, lat: s.dela, lon: s.delo, grid: s.deg };
-    if (far.lat == null || far.lon == null) continue;
-    if (!dots.has(far.call)) dots.set(far.call, { lon: far.lon, lat: far.lat, color, op, call: far.call, grid: far.grid, spot: s });
-    const key = far.call + "|" + s.b;
-    const prev = lines.get(key);
-    if (arcs && home && (prev || lines.size < MAX_ARCS) && (!prev || prev.op < op * 0.8)) {
-      lines.set(key, { coords: arcTo(home, far.lat, far.lon), color, op: op * 0.8 });
-    }
-  }
-  return { lines: [...lines.values()], dots: [...dots.values()] };
-}
 
 /**
  * The world map: a flat (equirectangular) projection like HamClock's, drawn
@@ -123,6 +45,8 @@ export class WorldMap implements Panel {
   private base = document.createElement("canvas");
   private baseKey = "";
   private world?: World;
+  private pathKey = "";
+  private paths = new WeakMap<LonLat[], { path: Path2D; edge: boolean }>();
   private hit: { x: number; y: number; d: Dot }[] = [];
   private night?: { img: HTMLCanvasElement; at: number; theme: string };
   private countries?: Country[];
@@ -165,47 +89,7 @@ export class WorldMap implements Panel {
     });
   }
 
-  /** Projection for the current panel size and zoom setting. */
-  /** `top`: pixels at the top kept clear (the Classic map's hour ruler). */
-  private projection(w: number, h: number, view: MapView, top = 0) {
-    const mh = Math.max(1, h - top); // height the map itself gets
-    // Pixels per degree at zoom 0: the whole world plus the repeated edges
-    // across, and at least NORTH…SOUTH down.
-    let fit = Math.min(w / (360 + 2 * OVERLAP), mh / MIN_LAT_SPAN);
-    if (w / 2 / fit > 180 + MAX_OVERLAP) fit = w / (360 + 2 * MAX_OVERLAP);
-    const k = fit * 2 ** view.zoom;
-    const zoomed = view.zoom > 0 && view.center === "home" && this.cfg.lat != null && this.cfg.lon != null;
-    const cLon = zoomed ? this.cfg.lon! : 0;
-    const halfH = mh / 2 / k;
-    // Centre on the must-show band; spare room is shared above and below.
-    // If the band doesn't fit (very wide, short panels), keep the north and
-    // let the far south go.
-    let cLat = zoomed ? this.cfg.lat! : 2 * halfH >= MIN_LAT_SPAN ? (NORTH + SOUTH) / 2 : NORTH - halfH;
-    cLat = Math.min(90 - halfH, Math.max(-90 + halfH, cLat)); // don't scroll past the poles
-    if (halfH >= 90) cLat = 0;
-    const lonHalf = Math.min(w / 2 / k, 180 + MAX_OVERLAP); // longitude from centre to edge
-    const X = (lon: number) => w / 2 + (lon - cLon) * k;              // no wrapping
-    const rel = (lon: number) => ((((lon - cLon) % 360) + 540) % 360) - 180;
-    const Xw = (lon: number) => w / 2 + rel(lon) * k;                  // wrapped around the centre
-    const Y = (lat: number) => top + mh / 2 + (cLat - lat) * k;
-    // For markers: kept at least `pad` px inside the map, so a station placed
-    // at a pole (Antarctica's country position is the South Pole) or right
-    // at the edge still shows its marker and call in full.
-    const Ym = (lat: number, pad: number) => Math.min(Math.min(h, Y(-90)) - pad, Math.max(Math.max(top, Y(90)) + pad, Y(lat)));
-    const wraps = cLon !== 0 || lonHalf > 180; // the world appears more than once across
-    return {
-      k, cLon, X, Xw, Y, Ym, rel, top,
-      left: w / 2 - lonHalf * k, right: w / 2 + lonHalf * k,
-      /** Whole-world copies to draw for base layers (degrees). */
-      shifts: wraps ? [-360, 0, 360] : [0],
-      /** Pixel offsets for repeated markers: only when the edges repeat at zoom 0. */
-      copies: lonHalf > 180 ? [0, -360 * k, 360 * k] : [0],
-      /** How far (degrees) the repeated edge reaches past ±180 from centre. */
-      over: Math.max(0, lonHalf - 180),
-    };
-  }
-
-  private drawBase(w: number, h: number, dpr: number, s: Settings, P: ReturnType<WorldMap["projection"]>) {
+  private drawBase(w: number, h: number, dpr: number, s: Settings, P: ReturnType<typeof projection>) {
     const classic = s.map.style === "classic" || s.theme === "classic";
     const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}|${P.top}`;
     if (key === this.baseKey) return;
@@ -309,7 +193,7 @@ export class WorldMap implements Panel {
     const dpr = window.devicePixelRatio || 1;
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
-    if (this.canvas.width !== w * dpr || this.canvas.height !== h * dpr) {
+    if (this.canvas.width !== Math.floor(w * dpr) || this.canvas.height !== Math.floor(h * dpr)) {
       this.canvas.width = w * dpr;
       this.canvas.height = h * dpr;
     }
@@ -322,7 +206,7 @@ export class WorldMap implements Panel {
     // Lines and dots grow with screen size, the text-size setting and zoom.
     const f = Math.min(2.2, Math.max(1, w / 1600)) * Math.max(0.8, s.scale) * (1 + 0.15 * s.map.zoom);
     // The Classic map's hour ruler gets its own strip; the map starts below it.
-    const P = this.projection(w, h, s.map, classic ? rulerHeight(f) : 0);
+    const P = projection(this.cfg, w, h, s.map, classic ? rulerHeight(f) : 0);
     this.drawBase(w, h, dpr, s, P);
 
     const c = this.canvas.getContext("2d")!;
@@ -400,14 +284,37 @@ export class WorldMap implements Panel {
     const lineGroups = groupByStyle(g.lines);
     const dotGroups = groupByStyle(g.dots);
 
+    // Reuse projected paths across redraws and edge copies. Colour and fade
+    // stay dynamic. Weak keys let discarded great circles leave this layer.
+    const projectionKey = [w, h, P.top, P.k, P.cLon, P.Y(0)].join("/");
+    if (projectionKey !== this.pathKey) {
+      this.pathKey = projectionKey;
+      this.paths = new WeakMap();
+    }
+    const projected = (coords: LonLat[]) => {
+      let entry = this.paths.get(coords);
+      if (!entry) {
+        const path = new Path2D();
+        let previous = 0, edge = false;
+        coords.forEach(([lo, la], i) => {
+          const rel = P.rel(lo);
+          if (Math.abs(rel) > 180 - P.over - 25) edge = true;
+          if (!i || Math.abs(rel - previous) > 180) path.moveTo(P.Xw(lo), P.Y(la));
+          else path.lineTo(P.Xw(lo), P.Y(la));
+          previous = rel;
+        });
+        entry = { path, edge };
+        this.paths.set(coords, entry);
+      }
+      return entry;
+    };
+
     // The map is drawn once, then again shifted a world-width left and right
     // when its edges repeat (see OVERLAP). The extra copies only draw what
     // lands in the repeated strips, so they cost little.
     for (const off of P.copies) {
       // Markers: only those inside the repeated strip get a second copy.
       const keep = (lon: number) => off === 0 || Math.abs(P.rel(lon)) >= 180 - P.over - 1;
-      // Lines: any that come near the strip, so they join up across the edge.
-      const keepLine = (coords: LonLat[]) => off === 0 || coords.some(([lo]) => Math.abs(P.rel(lo)) > 180 - P.over - 25);
       // No clipping to the repeated strip: a copy only reaches the screen
       // inside its strip anyway (everything else lands off the edge), and
       // its call-sign labels must be free to run past the strip, or a
@@ -416,39 +323,30 @@ export class WorldMap implements Panel {
       c.translate(off, 0);
       shiftX = off;
       taken = [];
-      // Adds a line to the current path (callers stroke many at once).
-      const trace = (coords: LonLat[]) => {
-        if (!keepLine(coords)) return;
-        coords.forEach(([lo, la], i) => {
-          const prev = i ? P.rel(coords[i - 1][0]) : P.rel(lo);
-          if (i === 0 || Math.abs(P.rel(lo) - prev) > 180) c.moveTo(P.Xw(lo), P.Y(la)); else c.lineTo(P.Xw(lo), P.Y(la));
-        });
-      };
-      const path = (coords: LonLat[]) => {
-        c.beginPath();
-        trace(coords);
-        c.stroke();
+      const stroke = (lines: { coords: LonLat[] }[]) => {
+        const combined = new Path2D();
+        for (const line of lines) {
+          const entry = projected(line.coords);
+          if (!off || entry.edge) combined.addPath(entry.path);
+        }
+        c.stroke(combined);
       };
       c.lineCap = "round";
       if (classic && g.lines.length) {
         // A soft dark edge keeps band colours readable on the pale map.
         c.strokeStyle = "rgba(0,20,40,0.16)"; c.lineWidth = 2.2 * f; c.globalAlpha = 1;
-        c.beginPath();
-        for (const l of g.lines) trace(l.coords);
-        c.stroke();
+        stroke(g.lines);
       }
       c.lineWidth = 1.05 * f;
       for (const grp of lineGroups) {
         c.strokeStyle = grp.color; c.globalAlpha = grp.op;
-        c.beginPath();
-        for (const l of grp.items) trace(l.coords);
-        c.stroke();
+        stroke(grp.items);
       }
       // A fine dashed line to a station you clicked.
       if (ctx.dx?.reason === "manual" && home && ctx.dx.lat != null && ctx.dx.lon != null) {
         c.globalAlpha = 0.85; c.strokeStyle = accent; c.lineWidth = 1.4 * f;
         c.setLineDash([5 * f, 4 * f]);
-        path(greatCircle(home.lat, home.lon, ctx.dx.lat, ctx.dx.lon, 64));
+        stroke([{ coords: greatCircle(home.lat, home.lon, ctx.dx.lat, ctx.dx.lon, 64) }]);
         c.setLineDash([]);
       }
       const r = 3.5 * f;
@@ -547,7 +445,7 @@ export class WorldMap implements Panel {
   }
 
   /** Sun and Moon where each is overhead; the Moon drawn in its current phase. */
-  private drawSky(c: CanvasRenderingContext2D, P: ReturnType<WorldMap["projection"]>, now: number, f: number,
+  private drawSky(c: CanvasRenderingContext2D, P: ReturnType<typeof projection>, now: number, f: number,
     label: (t: string, x: number, y: number, gap: number) => void, keep: (lon: number) => boolean) {
     const date = new Date(now);
     const sun = sunPosition(date);
@@ -593,7 +491,7 @@ export class WorldMap implements Panel {
    * longitude) and its letter (Z at Greenwich). The zone where it's noon is
    * gold, midnight is pale blue.
    */
-  private drawRuler(c: CanvasRenderingContext2D, P: ReturnType<WorldMap["projection"]>, w: number, now: number, f: number) {
+  private drawRuler(c: CanvasRenderingContext2D, P: ReturnType<typeof projection>, w: number, now: number, f: number) {
     const rh = rulerHeight(f), rowH = (rh - 2) / 2;
     this.el.parentElement?.style.setProperty("--ruler-h", `${rh}px`);
     const left = Math.max(0, P.left), right = Math.min(w, P.right);

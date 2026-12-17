@@ -48,8 +48,10 @@ export function gridFor(preset: Preset, visible: PanelId[], W: number, H: number
     if (!row.length) return { columns: `1fr 26rem`, rows: "1fr", areas: [["map", "space"]] };
     const n = row.length;
     return {
-      columns: `repeat(${n}, 1fr)${side.length ? " 26rem" : ""}`,
-      rows: "1fr 32%",
+      columns: `repeat(${n}, 1fr)${side.length ? " min(26rem, 24%)" : ""}`,
+      // Budget for ten bands and six two-line contacts, keeping most of
+      // the dashboard for the map even on a short ultrawide viewport.
+      rows: "minmax(0, 1fr) clamp(32%, 19rem, 44%)",
       areas: [[...Array(n).fill("map"), ...side], [...row, ...side]],
     };
   }

@@ -772,6 +772,54 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 #jump {display:none}
 :root[data-layout=wall] #side .panel {font-size:1.1rem}
 :root[data-layout=wall] #side :is(table,h2,.sw-row .t,.sw-row .st,.sw-nums,.orow) {font-size:1rem}
+/* The Wall strip can be both short and narrow. Fit ten band rows and
+   six contacts against the actual panel dimensions, including text zoom. */
+@media (min-width:900px) and (orientation:landscape) {
+  :root[data-layout=wall] #side :is(.openings,.qsos):not(.expanded) {
+    padding-inline:min(.8rem, .45vw);
+    container-type:size;
+  }
+  :root[data-layout=wall] #side .openings:not(.expanded) {
+    container-name: bands;
+  }
+  @container bands (max-height: 21rem) {
+    #side .olegend { display:none; }
+    #side .osum { flex:none; -webkit-line-clamp:2; font-size:min(.86rem, 5cqw); }
+  }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orows {
+    container-type:size;
+    min-height:0;
+    gap:0;
+  }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orow {
+    font-size:min(1rem, 7cqh, 4.8cqw);
+    line-height:1;
+    grid-template-columns:3.4em repeat(6, minmax(0, 1fr)) 6.5em;
+    gap:.15em;
+  }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orow.head span { font-size:.78em; }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orow .chip { padding:0 .15em; text-align:center; }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orow .cell { font-size:.9em; min-height:0; height:90%; }
+  :root[data-layout=wall] #side .openings:not(.expanded) .orow .verdict { font-size:.8em; padding:.1em; }
+
+  :root[data-layout=wall] #side :is(.openings,.qsos):not(.expanded) h2 {
+    font-size:min(1rem, 5cqw);
+  }
+  /* Measure from the list so the heading and panel padding are excluded. */
+  :root[data-layout=wall] #side .qsos:not(.expanded) .list {
+    flex:1;
+    container-type:size;
+    overflow-anchor:none;
+  }
+  :root[data-layout=wall] #side .qsos:not(.expanded) .chip { padding:0 .35em; }
+  :root[data-layout=wall] #side .qsos:not(.expanded) table {
+    font-size:min(1rem, 6.4cqh, 6cqw);
+    line-height:1.15;
+  }
+  :root[data-layout=wall] #side .qsos:not(.expanded) td { padding:.1em .2em; }
+  :root[data-layout=wall] #side .qsos:not(.expanded) tr.where td { padding-top:0; font-size:.85em; }
+  :root[data-layout=wall] #side .qsos:not(.expanded) .where span { -webkit-line-clamp:1; }
+}
 :root[data-layout=wall] #topbar .utc {font-size:3rem}
 :root[data-layout=spots] .needed table {font-size:1.04rem}
 :root[data-mode=Mobile] body {overflow:auto}

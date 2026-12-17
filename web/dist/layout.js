@@ -19,6 +19,19 @@ export function gridFor(preset, visible, W, H, rem) {
     const has = (id) => visible.includes(id);
     if (preset === "map" || !visible.length)
         return { columns: "1fr", rows: "1fr", areas: [["map"]] };
+    // Give the two columns independent row boundaries. The signal summary
+    // used to occupy the full height of the weather panel on short screens.
+    if (visible.length === 6 && preset !== "wall" && W >= 900 && W / H < 2.8) {
+        const right = preset === "spots" ? "36%" : "30%";
+        const slots = preset === "spots"
+            ? ["needed", "needed", "needed", "needed", "dedx", "dedx", "dedx", "log", "log", "log", "mySignal", "mySignal"]
+            : ["dedx", "dedx", "dedx", "needed", "needed", "needed", "log", "log", "log", "mySignal", "mySignal", "mySignal"];
+        return {
+            columns: "minmax(0,1fr) minmax(0,1fr) " + right,
+            rows: "repeat(12,minmax(0,1fr))",
+            areas: slots.map((panel, i) => i < 7 ? ["map", "map", panel] : ["openings", "space", panel]),
+        };
+    }
     if (preset === "wall") {
         const row = visible.filter((id) => id !== "space");
         const side = has("space") ? ["space"] : [];

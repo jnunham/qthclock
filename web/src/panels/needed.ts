@@ -4,7 +4,7 @@ import { bandColor } from "../bands.js";
 
 /** A needed station counts as "new" (highlighted) for this long after it's first seen. */
 const NEW_MS = 3 * 60_000;
-const ROWS = 8;
+
 
 /**
  * DXCC you still need that are on the air right now, from DX Hunter. Built
@@ -45,9 +45,10 @@ export class NeededPanel implements Panel {
     }
 
     const st = d.stats;
+    const goal = Math.max(100, (Math.floor((st?.confirmed || 0)/25)+1)*25);
     morph(this.head, st
-      ? `<div class="dxbar" title="${st.confirmed} confirmed of the first 100 DXCC entities">
-           <div class="fill" style="width:${Math.min(100, st.confirmed)}%"></div>
+      ? `<div class="dxbar" title="${st.confirmed} confirmed · next goal ${goal}">
+           <div class="fill" style="width:${100 * st.confirmed / goal}%"></div>
          </div>
          <div class="dxnums">
            <span><b>${st.confirmed}</b> confirmed</span>
@@ -74,7 +75,7 @@ export class NeededPanel implements Panel {
         : "Award hunting starts once Wavelog has synced."}</div>`);
       return;
     }
-    const rows = spots.slice(0, ROWS).map((s) => {
+    const rows = spots.map((s, i) => {
       const fresh = ctx.now - (this.firstSeen.get(s.call + "|" + s.b) ?? 0) < NEW_MS;
       const mine = s.src === "WSJT-X";
       const title = [
@@ -82,8 +83,8 @@ export class NeededPanel implements Panel {
         mine ? "decoded by your WSJT-X" : `heard by ${s.de} (${s.src})${s.km != null ? `, ${Math.round(s.km)} km from you` : ""}`,
         s.snr != null ? `${s.snr} dB` : "",
       ].filter(Boolean).join(" · ");
-      return `<tr class="${fresh ? "new" : ""}" data-call="${esc(s.call)}" title="${esc(title)}">
-        <td class="call">${esc(s.call)}${mine ? ' <span class="mine" title="Decoded by your own WSJT-X">●</span>' : ""}</td>
+      return `<tr class="${fresh ? "new" : ""}" data-call="${esc(s.call)}" data-index="${i}" tabindex="0" title="${esc(title)}">
+        <td class="call">${s.watched ? "★ " : ""}${esc(s.call)}${mine ? ' <span class="mine" title="Decoded by your own WSJT-X">●</span>' : ""}</td>
         <td class="ent"><span>${esc(s.entity)}</span></td>
         <td><span class="chip" style="--c:${bandColor(s.b)}">${esc(s.b)}</span></td>
         <td class="mode">${esc(s.m)}</td>
@@ -91,37 +92,19 @@ export class NeededPanel implements Panel {
       </tr>`;
     }).join("");
     morph(this.body, `<table><tbody>${rows}</tbody></table>`);
-    this.fit();
+
     this.body.querySelectorAll<HTMLElement>("tr[data-call]").forEach((tr) => {
-      const s = spots.find((x) => x.call === tr.dataset.call);
-      if (s?.lat == null || s.lon == null) return;
+      const s = spots[Number(tr.dataset.index)];
+      tr.onkeydown = e => { if (e.key === "Enter") tr.click(); };
       tr.classList.add("pick");
       tr.onclick = () => pick(ctx, s);
-    });
-  }
-
-  /**
-   * Hide stations that would be cut off at the bottom of the panel: whole
-   * rows or none. Rows are hidden with visibility (they keep their place in
-   * the layout), and only rows whose state changes are touched, so an
-   * unchanged list causes no relayout or repaint (which tore on the Pi).
-   */
-  private fit(): void {
-    const box = this.el.getBoundingClientRect();
-    if (!this.el.isConnected || box.height === 0) return; // not on screen yet
-    const bottom = box.bottom - 4;
-    this.body.querySelectorAll<HTMLElement>("tr").forEach((r, i) => {
-      const want = i === 0 || r.getBoundingClientRect().bottom <= bottom ? "" : "hidden";
-      if (r.style.visibility !== want) r.style.visibility = want;
     });
   }
 
 }
 
 function pick(ctx: UpdateContext, s: NeededSpot) {
-  if (s.lat == null || s.lon == null) return;
-  // DX Hunter spots are placed by country (cty.dat), not by grid.
-  ctx.select({ call: s.call, lat: s.lat, lon: s.lon, approx: "country", place: s.entity });
+  ctx.select({ call: s.call, lat: s.lat, lon: s.lon, approx: "country", place: s.entity, needed: s });
 }
 
 function age(ms: number): string {

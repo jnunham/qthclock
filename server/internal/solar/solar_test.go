@@ -114,7 +114,7 @@ func TestNearestIonosonde(t *testing.T) {
 	// Boa Vista: fresh but far. A nearby station with cs 40 must be skipped.
 	err := json.Unmarshal([]byte(`[
 	 {"time":"2026-03-19T22:10:05","cs":100,"mufd":28.827,"fof2":8.6,"foes":3.6,"hmf2":241.8,"station":{"name":"Austin, TX, USA","latitude":"30.4","longitude":"262.3"}},
-	 {"time":"2026-12-01T19:22:30","cs":70,"mufd":28.505,"fof2":7.725,"foes":2.45,"hmf2":221.457,"station":{"name":"Millstone Hill, MA, USA","latitude":"42.6","longitude":"288.5"}},
+	 {"time":"2026-12-01T19:22:30","cs":70.0,"mufd":28.505,"fof2":7.725,"foes":2.45,"hmf2":221.457,"station":{"name":"Millstone Hill, MA, USA","latitude":"42.6","longitude":"288.5"}},
 	 {"time":"2026-12-01T19:35:00","cs":40,"mufd":20,"fof2":6,"foes":null,"hmf2":230,"station":{"name":"Low confidence, VA","latitude":"36.8","longitude":"283.8"}},
 	 {"time":"2026-12-01T18:47:00","cs":100,"mufd":30.15,"fof2":10.55,"foes":4.3,"hmf2":250,"station":{"name":"Boa Vista, Brazil","latitude":"2.8","longitude":"299.3"}}]`), &rows)
 	if err != nil {

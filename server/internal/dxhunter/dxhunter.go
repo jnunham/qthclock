@@ -22,19 +22,20 @@ import (
 // Spot is one needed station on the air, in the short-key style of the
 // display's other streams.
 type Spot struct {
-	Call   string   `json:"call"`
-	Entity string   `json:"entity"`
-	DXCC   int      `json:"dxcc,omitempty"`
-	KHz    float64  `json:"f"`
-	Band   string   `json:"b"`
-	Mode   string   `json:"m"`
-	De     string   `json:"de"`
-	Src    string   `json:"src"`
-	SNR    *int     `json:"snr,omitempty"`
-	Km     *float64 `json:"km,omitempty"` // receiver distance from your QTH
-	T      int64    `json:"t"`            // unix ms of the report
-	Lat    *float64 `json:"lat,omitempty"`
-	Lon    *float64 `json:"lon,omitempty"`
+	Watched bool     `json:"watched,omitempty"`
+	Call    string   `json:"call"`
+	Entity  string   `json:"entity"`
+	DXCC    int      `json:"dxcc,omitempty"`
+	KHz     float64  `json:"f"`
+	Band    string   `json:"b"`
+	Mode    string   `json:"m"`
+	De      string   `json:"de"`
+	Src     string   `json:"src"`
+	SNR     *int     `json:"snr,omitempty"`
+	Km      *float64 `json:"km,omitempty"` // receiver distance from your QTH
+	T       int64    `json:"t"`            // unix ms of the report
+	Lat     *float64 `json:"lat,omitempty"`
+	Lon     *float64 `json:"lon,omitempty"`
 }
 
 // Stats are your DXCC totals as DX Hunter computes them from Wavelog.
@@ -60,6 +61,7 @@ type State struct {
 // dashboard is the part of DX Hunter's GET /api/dashboard we use.
 type dashboard struct {
 	Spots []struct {
+		Watched  bool     `json:"watched"`
 		Call     string   `json:"call"`
 		Entity   string   `json:"entity"`
 		DXCC     *int     `json:"dxcc"`
@@ -174,7 +176,7 @@ func (p *Poller) state(d dashboard, st State) State {
 		if len(st.Spots) == p.Max {
 			break
 		}
-		sp := Spot{Call: s.Call, Entity: s.Entity, KHz: s.KHz, Band: s.Band, Mode: s.Mode,
+		sp := Spot{Watched: s.Watched, Call: s.Call, Entity: s.Entity, KHz: s.KHz, Band: s.Band, Mode: s.Mode,
 			De: s.Spotter, Src: s.Source, SNR: s.SNR, Km: s.Distance,
 			T: now.Add(-time.Duration(s.Age) * time.Second).UnixMilli()}
 		if s.DXCC != nil {

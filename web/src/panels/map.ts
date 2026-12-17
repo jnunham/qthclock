@@ -51,6 +51,11 @@ export class WorldMap implements Panel {
   private night?: { img: HTMLCanvasElement; at: number; theme: string };
   private countries?: Country[];
   private countriesAsked = 0; // when we last asked the server for them
+  zoom?: number;
+  focus?: DXSelection;
+  isolate = "";
+  hovering = "";
+  private targets: {x:number; y:number; pick:DXSelection}[] = [];
   private select?: (s: DXSelection | undefined) => void;
 
   constructor(el: HTMLElement, private cfg: ServerConfig, private settings: () => Settings) {
@@ -77,21 +82,49 @@ export class WorldMap implements Panel {
       });
     };
     tryLoad(0);
-    this.canvas.addEventListener("click", (e) => {
+    const closest = (e: MouseEvent) => {
       const r = this.canvas.getBoundingClientRect();
       const x = e.clientX - r.left, y = e.clientY - r.top;
-      let best: Dot | undefined, bd = 16 * 16;
-      for (const h of this.hit) {
+      let best: DXSelection | undefined, bd = 16 * 16;
+      for (const h of this.targets) {
         const dd = (h.x - x) ** 2 + (h.y - y) ** 2;
-        if (dd < bd) { bd = dd; best = h.d; }
+        if (dd < bd) { bd = dd; best = h.pick; }
       }
-      if (best) this.select?.({ call: best.call, lat: best.lat, lon: best.lon, grid: best.grid, spot: best.spot, reason: "manual" });
+      if (best) return best;
+      for (const {x: px, y: py, d} of this.hit) {
+        const dd = (px - x) ** 2 + (py - y) ** 2;
+        if (dd < bd) {
+          bd = dd;
+          best = {call:d.call, lat:d.lat, lon:d.lon, grid:d.grid, spot:d.spot};
+        }
+      }
+      return best;
+    };
+    this.canvas.addEventListener("click", e => {
+      const pick = closest(e);
+      if (pick) this.select?.(pick);
     });
+    const tip = document.createElement("div");
+    tip.className = "map-tip";
+    tip.hidden = true;
+    el.append(tip);
+    const hover = (pick?: DXSelection) => {
+      tip.hidden = !pick;
+      this.canvas.style.cursor = pick ? "pointer" : "";
+      for (const row of document.querySelectorAll<HTMLElement>(".needed tr[data-call]")) {
+        row.classList.toggle("hovered", row.dataset.call === pick?.call);
+      }
+      if (!pick) return;
+      const s = pick.needed || pick.spot;
+      tip.textContent = [pick.call, pick.place || pick.grid, s?.b, s?.m, s && s.f.toFixed(1) + " kHz", s?.snr != null && s.snr + " dB"].filter(Boolean).join(" · ");
+    };
+    this.canvas.addEventListener("mousemove", e => hover(closest(e)));
+    this.canvas.addEventListener("mouseleave", () => hover());
   }
 
   private drawBase(w: number, h: number, dpr: number, s: Settings, P: ReturnType<typeof projection>) {
     const classic = s.map.style === "classic" || s.theme === "classic";
-    const key = `${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}|${P.top}`;
+    const key = `${P.cLon}|${P.Y(0)}|${P.k}|${w}x${h}@${dpr}|${s.map.zoom}|${s.map.center}|${s.theme}|${this.world ? 1 : 0}|${classic ? "c" + (this.countries ? 1 : 0) : ""}|${P.top}`;
     if (key === this.baseKey) return;
     this.baseKey = key;
     this.base.width = w * dpr;
@@ -189,7 +222,9 @@ export class WorldMap implements Panel {
 
   update(ctx: UpdateContext): void {
     this.select = ctx.select;
-    const s = this.settings();
+    const base = this.settings();
+    const s = { ...base, theme: document.documentElement.dataset.mode === "Night" ? "night" as const : base.theme,
+      map: { ...base.map, zoom: this.zoom ?? base.map.zoom } };
     const dpr = window.devicePixelRatio || 1;
     const w = this.el.clientWidth, h = this.el.clientHeight;
     if (!w || !h) return;
@@ -206,7 +241,9 @@ export class WorldMap implements Panel {
     // Lines and dots grow with screen size, the text-size setting and zoom.
     const f = Math.min(2.2, Math.max(1, w / 1600)) * Math.max(0.8, s.scale) * (1 + 0.15 * s.map.zoom);
     // The Classic map's hour ruler gets its own strip; the map starts below it.
-    const P = projection(this.cfg, w, h, s.map, classic ? rulerHeight(f) : 0);
+    const center = this.focus;
+    const P = projection(center ? { ...this.cfg, lat:center.lat, lon:center.lon } : this.cfg, w, h,
+      center ? { ...s.map, zoom:Math.max(1, s.map.zoom), center:"home" } : s.map, classic ? rulerHeight(f) : 0);
     this.drawBase(w, h, dpr, s, P);
 
     const c = this.canvas.getContext("2d")!;
@@ -223,8 +260,8 @@ export class WorldMap implements Panel {
     const accent = css.getPropertyValue("--accent").trim() || "#4dabf7";
     const text = css.getPropertyValue("--text").trim() || "#fff";
     let shiftX = 0; // pixel offset of the copy being drawn (see P.copies)
-    const font = `600 ${Math.round(11 * f)}px system-ui, sans-serif`;
-    const lh = 12 * f; // label height
+    const font = `600 ${Math.round(13 * f)}px system-ui, sans-serif`;
+    const lh = 15 * f; // label height
     type Box = [number, number, number, number]; // x0, y0, x1, y1 (copy coordinates)
     let taken: Box[] = []; // labels and markers already on the map (this copy)
     const hits = (b: Box) => taken.some((t) => b[0] < t[2] && b[2] > t[0] && b[1] < t[3] && b[3] > t[1]);
@@ -278,9 +315,14 @@ export class WorldMap implements Panel {
       }
     }
 
+    const preview = ctx.dxhunter?.spots?.find(s => s.call === this.hovering);
+    if (preview?.lat != null && preview.lon != null) {
+      ctx = { ...ctx, dx:{ call:preview.call, lat:preview.lat, lon:preview.lon, approx:"country", reason:"manual" } };
+    }
     const home = this.cfg.lat != null && this.cfg.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
-    const g = buildGeometry(ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
+    const g = buildGeometry(this.isolate ? ctx.spots.filter(x => x.b === this.isolate) : ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
     this.hit = [];
+    this.targets = [];
     const lineGroups = groupByStyle(g.lines);
     const dotGroups = groupByStyle(g.dots);
 
@@ -380,12 +422,14 @@ export class WorldMap implements Panel {
         // with the first call and how many more ("J73AB +2"), so a busy
         // corner of the map (the Caribbean, Europe) stays readable.
         const seen = new Set<string>();
+        const watched = new Set(ctx.dxhunter?.spots?.filter(s=>s.watched).map(s=>s.call));
         const groups: { x: number; y: number; calls: string[] }[] = [];
         const near = 11 * f;
         for (const n of ctx.dxhunter?.spots ?? []) {
-          if (n.lat == null || n.lon == null || seen.has(n.call) || !keep(n.lon)) continue;
+          if ((this.isolate && n.b !== this.isolate) || n.lat == null || n.lon == null || seen.has(n.call) || !keep(n.lon)) continue;
           seen.add(n.call);
           const x = P.Xw(n.lon), y = P.Ym(n.lat, 9 * f);
+          this.targets.push({ x:x+off, y, pick:{call:n.call, lat:n.lat, lon:n.lon, approx:"country", place:n.entity, needed:n} });
           const g = groups.find((g) => Math.abs(g.x - x) < near && Math.abs(g.y - y) < near);
           if (g) g.calls.push(n.call);
           else groups.push({ x, y, calls: [n.call] });
@@ -397,6 +441,11 @@ export class WorldMap implements Panel {
           c.moveTo(x, y - r); c.lineTo(x + r, y); c.lineTo(x, y + r); c.lineTo(x - r, y); c.closePath();
           c.fillStyle = gold; c.globalAlpha = 0.9; c.fill();
           c.strokeStyle = "rgba(0,0,0,0.7)"; c.lineWidth = 1 * f; c.stroke();
+          if (g.calls.includes(this.hovering) || g.calls.some(call => watched.has(call))) {
+            c.save();
+            c.beginPath(); c.arc(x,y,r*1.8,0,Math.PI*2); c.strokeStyle=gold; c.lineWidth=2; c.stroke();
+            c.restore();
+          }
           c.globalAlpha = 1;
           taken.push([x - r, y - r, x + r, y + r]);
         }
@@ -436,6 +485,7 @@ export class WorldMap implements Panel {
         c.beginPath(); c.arc(x, y, 7 * f, 0, Math.PI * 2); c.fill();
         c.globalAlpha = 1; c.fillStyle = text;
         c.beginPath(); c.arc(x, y, 3 * f, 0, Math.PI * 2); c.fill();
+        label(this.cfg.callsign || "Home", x, y, 9 * f);
       }
       c.restore();
     }
@@ -510,7 +560,7 @@ export class WorldMap implements Panel {
         c.fillRect(x0, 0, x1 - x0, rowH);
       }
       c.fillStyle = hour === 12 ? "#2a1d00" : hour === 0 ? "#06182f" : "#e9f2ff";
-      c.font = `700 ${Math.round(11 * f)}px system-ui, sans-serif`;
+      c.font = `700 ${Math.round(13 * f)}px system-ui, sans-serif`;
       if (x1 - x0 > 12 * f) c.fillText(String(hour), xc, rowH / 2 + 1);
       c.fillStyle = "rgba(233,242,255,0.7)";
       c.font = `600 ${Math.round(9.5 * f)}px system-ui, sans-serif`;

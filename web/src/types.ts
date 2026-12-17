@@ -96,6 +96,7 @@ export interface QSO {
 
 /** A DXCC you still need, on the air now (from DX Hunter). */
 export interface NeededSpot {
+  watched?: boolean;
   call: string;
   entity: string;
   dxcc?: number;
@@ -125,6 +126,7 @@ export interface DXHunterState {
 
 /** The station the operator is looking at (clicked on the map or a list). */
 export interface DXSelection {
+  needed?: NeededSpot;
   call: string;
   /** Unset when the station's location is unknown: shown without a map position. */
   lat?: number;

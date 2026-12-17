@@ -719,3 +719,110 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 :root[data-effects="light"]:not([data-theme="night"]) #map canvas {
   filter: none !important;
 }
+
+/* Per-display controls, accessible at the station or from a phone. */
+#app {font-variant-numeric:tabular-nums}
+#topbar {gap:clamp(.5rem,1.5vw,1.8rem);flex-wrap:wrap}
+#topbar .status {cursor:pointer;min-width:0}
+#displayMenu,#screenDialog button,#screenDialog input,#selection button,#jump button,#mapctl select,.expand-de,.enlarge {
+  font:inherit;color:var(--text);border:1px solid var(--line);background:var(--panel-2);
+  padding:.45rem .65rem;border-radius:.45rem;cursor:pointer
+}
+#displayMenu {font-size:.9rem}
+#screenDialog {width:min(32rem,94vw);max-height:90dvh;border:1px solid var(--line);background:var(--panel);color:var(--text);padding:1.5rem;border-radius:1rem}
+#screenDialog::backdrop {background:#030912ac}
+#screenDialog h2,#screenDialog h3,#selection p {margin:.65rem 0}
+#screenDialog p {color:var(--muted);line-height:1.45;margin:.4rem 0 1rem}
+#screenDialog button,#selection button {margin:3px}
+#screenDialog button[aria-pressed=true],#screenDialog button:hover,#selection button:hover,#displayMenu:hover {border-color:var(--accent);color:var(--accent)}
+.orderItem {padding:.25rem .5rem;cursor:grab;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid var(--line)}
+.screenClose {float:right}
+#selection,.map-tip {position:fixed;z-index:61;background:var(--panel);border:1px solid var(--accent);border-radius:.75rem;box-shadow:0 10px 32px #0006;padding:1rem;bottom:1rem;left:1rem;max-width:min(28rem,94vw)}
+#selection strong {font-size:1.4rem;color:var(--fair)}
+.map-tip {position:absolute;bottom:.7rem;left:.7rem;pointer-events:none;padding:.5rem;z-index:3}
+#mapctl select {width:6rem;font-size:.85rem;padding:.35rem}
+#side>.panel {position:relative;overflow:auto;scrollbar-width:thin;scrollbar-color:var(--line) transparent}
+#side>.panel h2 {flex:none;padding-right:1.9rem}
+#side .list {min-height:0;overflow:auto;scrollbar-width:thin}
+#side .dedx h2 {padding:0}
+.dedx .path {gap:.5rem;flex-wrap:wrap}
+.dedx .path>* {white-space:nowrap}
+.expand-de,.enlarge {padding:.03rem .35rem;font-size:1rem;line-height:1.15;color:var(--muted);background:transparent}
+.enlarge {position:absolute;right:.4rem;top:.38rem;z-index:4}
+#map-wrap .enlarge {top:auto;bottom:.6rem;background:var(--panel);padding:.35rem .6rem}
+#body .panel.expanded {display:flex;position:fixed;inset:.5rem;z-index:60;height:auto;width:auto;box-shadow:0 0 0 100vw #000a;overflow:auto}
+#body .expanded table {font-size:1.25rem}
+#side .needed .hovered,#side .needed tr:hover,#side .qsos tr.q:hover {background:var(--panel-2);outline:1px solid var(--accent);outline-offset:-1px}
+#side tr.q,.orow[data-isolate],.trends summary {cursor:pointer}
+#side .needed .dxnums {flex-wrap:wrap;gap:.1rem .65rem}
+#side .orow .verdict:is(.both,.dx,.local) {background:#234c71;color:#c7ebff}
+#side .orow .verdict.edge {background:#694c20;color:#ffe6aa}
+#side .orow .verdict.closed {background:var(--panel-2);color:var(--muted)}
+#side .olegend {display:flex;font-size:.76rem}
+#side .orows {min-height:12rem}
+#side .orow {grid-template-columns:3rem repeat(6,minmax(0,1fr)) 6.6rem}
+#side .sw-nums {display:block;font-size:.8rem}
+#side .space>* {flex-shrink:0}
+.trends {font-size:.85rem;color:var(--muted);padding:.35rem 0}
+.trends summary {color:var(--accent)}
+.trend-lines,.sw-guide {white-space:pre-line;line-height:1.6;margin-top:.6rem}
+.trend-lines {font:1rem/1.6 var(--mono);color:var(--text)}
+.reading {float:right;letter-spacing:0;text-transform:none}
+.stale {color:var(--fair)}
+#jump {display:none}
+:root[data-layout=wall] #side .panel {font-size:1.1rem}
+:root[data-layout=wall] #side :is(table,h2,.sw-row .t,.sw-row .st,.sw-nums,.orow) {font-size:1rem}
+:root[data-layout=wall] #topbar .utc {font-size:3rem}
+:root[data-layout=spots] .needed table {font-size:1.04rem}
+:root[data-mode=Mobile] body {overflow:auto}
+:root[data-mode=Mobile] #app {height:auto;padding-bottom:5rem}
+:root[data-mode=Mobile] #body {display:flex;flex-direction:column}
+:root[data-mode=Mobile] #map-wrap {flex:none;height:clamp(210px,52vw,65vh)}
+:root[data-mode=Mobile] #side>.panel:not(.expanded) {height:20rem}
+:root[data-mode=Mobile] #jump {display:flex}
+#jump {position:fixed;bottom:0;left:0;right:0;background:var(--panel);padding:5px;gap:3px;justify-content:space-evenly;border-top:1px solid var(--line);z-index:9}
+#jump button {padding:.7rem .35rem;font-size:.9rem;flex:1}
+@media(max-width:899px),(orientation:portrait) {
+  html,body {height:auto;overflow:auto}
+  #app {height:auto;min-height:100dvh;padding:.5rem .5rem 5rem}
+  #body {display:flex;flex-direction:column}
+  #map-wrap {flex:none;height:clamp(205px,52vw,58vh)}
+  #side>.panel:not(.expanded) {height:auto;flex:none;container-type:inline-size}
+  #side .list {max-height:18rem}
+  #side .expanded .list {max-height:none}
+  #side .openings:not(.expanded) {min-height:24rem}
+  #side .orows {min-height:16rem}
+  #topbar {gap:.5rem 1rem;padding:.65rem;display:grid;grid-template-columns:1fr auto auto}
+  #topbar .ident .call {font-size:1.25rem}
+  #topbar .clock {margin:0;white-space:nowrap}
+  #topbar .clock .utc {font-size:1.65rem}
+  #topbar .clock .local,#topbar .radio .rfreq,#topbar .needed-badge,#topbar .solar,#legend {display:none}
+  #topbar #displayMenu {grid-area:1/3}
+  #topbar .radio {grid-area:2/1/3/3;line-height:1.2;padding:.35rem;justify-content:center;gap:.45rem}
+  #topbar .radio .band {font-size:1.3rem}
+  #topbar .radio .rmode {font-size:1.1rem}
+  #topbar .status {font-size:.8rem;grid-area:2/3}
+  #topbar .status .muted {display:none}
+  #jump {display:flex}
+  #gear,body.idle #gear {bottom:4.6rem;opacity:1}
+  #selection {bottom:4.8rem;left:.5rem}
+  #side .space .sw-charts {max-height:20rem}
+  #mapctl {top:.4rem;left:.4rem}
+  #mapctl button {width:2.25rem;height:2.25rem}
+  #side .dedx .big {font-size:1.2rem}
+  #side .dedx .kv {flex-wrap:wrap}
+  #side .dedx {gap:.5rem}
+  #side .dedx .col+.col {padding-left:.5rem}
+  #side .orow {gap:.14rem}
+  #side .orow.head {font-size:.66rem}
+  #side .panel h2 {font-size:.84rem}
+  #side .panel {padding:.7rem}
+  #screenDialog input {max-width:100%}
+}
+@media(max-width:380px) {
+  #topbar {gap:.35rem}
+  #topbar .clock .utc {font-size:1.35rem}
+  #side .orow {grid-template-columns:2.7rem repeat(6,minmax(0,1fr)) 5.8rem}
+  #side .orow .verdict {font-size:.68rem}
+  #jump button {font-size:.8rem}
+}

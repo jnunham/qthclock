@@ -203,10 +203,9 @@ async function main() {
         const slow = force || now - lastSlow >= SLOW_MS;
         store.prune(now);
         // Band/mode you're on, from your own spots; the display follows it.
-        const recent = store.filtered({ ...settings, maxAgeMin: Math.max(settings.maxAgeMin, 10) }, now);
+        const { spots, recent } = store.displayWindows(settings, now);
         const onAir = onAirFrom(recent, now);
         const active = settings.followRadio && onAir ? { band: onAir.band, mode: onAir.mode } : undefined;
-        const spots = store.filtered(settings, now);
         // DX: a station you clicked (for a few minutes), else your last QSO.
         if (manual && now - manual.at > MANUAL_HOLD_MS)
             manual = undefined;

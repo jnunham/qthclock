@@ -64,15 +64,30 @@ interface Dot { lon: number; lat: number; color: string; op: number; call: strin
 // Great-circle lines are the same every redraw for a station that hasn't
 // moved: work each out once (the trig adds up with thousands of spots).
 const arcCache = new Map<string, LonLat[]>();
-function arcTo(home: { lat: number; lon: number }, lat: number, lon: number): LonLat[] {
+export function arcTo(home: { lat: number; lon: number }, lat: number, lon: number): LonLat[] {
   const key = `${home.lat},${home.lon}|${lat},${lon}`;
   let a = arcCache.get(key);
   if (!a) {
-    if (arcCache.size > 5000) arcCache.clear();
+    // Evict only the oldest path so other stations stay warm.
+    if (arcCache.size >= 5000) arcCache.delete(arcCache.keys().next().value!);
     a = greatCircle(home.lat, home.lon, lat, lon, 32);
     arcCache.set(key, a);
   }
   return a;
+}
+
+// Group by colour and (rounded) brightness: one canvas call per group
+// instead of one per line or dot, which is what made redraws slow.
+export function groupByStyle<T extends { color: string; op: number }>(items: T[]) {
+  const m = new Map<string, { color: string; op: number; items: T[] }>();
+  for (const it of items) {
+    const op = Math.round(it.op * 10) / 10;
+    const key = it.color + "|" + op;
+    let g = m.get(key);
+    if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
+    g.items.push(it);
+  }
+  return [...m.values()];
 }
 
 function buildGeometry(spots: Spot[], now: number, maxAgeMin: number, arcs: boolean, home?: { lat: number; lon: number }, activeBand?: string) {
@@ -382,6 +397,9 @@ export class WorldMap implements Panel {
     const home = this.cfg.lat != null && this.cfg.lon != null ? { lat: this.cfg.lat, lon: this.cfg.lon } : undefined;
     const g = buildGeometry(ctx.spots, ctx.now, s.maxAgeMin, s.show.arcs, home, ctx.active?.band);
     this.hit = [];
+    const lineGroups = groupByStyle(g.lines);
+    const dotGroups = groupByStyle(g.dots);
+
     // The map is drawn once, then again shifted a world-width left and right
     // when its edges repeat (see OVERLAP). The extra copies only draw what
     // lands in the repeated strips, so they cost little.
@@ -411,20 +429,6 @@ export class WorldMap implements Panel {
         trace(coords);
         c.stroke();
       };
-      // Group by colour and (rounded) brightness: one canvas call per group
-      // instead of one per line or dot, which is what made redraws slow.
-      const groups = <T extends { color: string; op: number }>(items: T[]) => {
-        const m = new Map<string, { color: string; op: number; items: T[] }>();
-        for (const it of items) {
-          const op = Math.round(it.op * 10) / 10;
-          const key = it.color + "|" + op;
-          let g = m.get(key);
-          if (!g) m.set(key, (g = { color: it.color, op, items: [] }));
-          g.items.push(it);
-        }
-        return [...m.values()];
-      };
-
       c.lineCap = "round";
       if (classic && g.lines.length) {
         // A soft dark edge keeps band colours readable on the pale map.
@@ -434,7 +438,7 @@ export class WorldMap implements Panel {
         c.stroke();
       }
       c.lineWidth = 1.05 * f;
-      for (const grp of groups(g.lines)) {
+      for (const grp of lineGroups) {
         c.strokeStyle = grp.color; c.globalAlpha = grp.op;
         c.beginPath();
         for (const l of grp.items) trace(l.coords);
@@ -449,7 +453,7 @@ export class WorldMap implements Panel {
       }
       const r = 3.5 * f;
       c.strokeStyle = "rgba(0,0,0,0.6)"; c.lineWidth = 0.8;
-      for (const grp of groups(g.dots)) {
+      for (const grp of dotGroups) {
         c.globalAlpha = grp.op; c.fillStyle = grp.color;
         c.beginPath();
         for (const d of grp.items) {

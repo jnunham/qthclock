@@ -39,6 +39,13 @@ export class SpotStore {
     return this.arrivals.length;
   }
 
+  /** On-air detection always needs ten minutes, even on a shorter display window. */
+  displayWindows(s: Settings, now: number) {
+    const spots = this.filtered(s, now);
+    const recent = s.maxAgeMin >= 10 ? spots : this.filtered({ ...s, maxAgeMin: 10 }, now);
+    return { spots, recent };
+  }
+
   /** Spots passing the user's filters, newest first. DX filters apply to "near" spots. */
   filtered(s: Settings, now: number): Spot[] {
     const cut = now - s.maxAgeMin * 60_000;

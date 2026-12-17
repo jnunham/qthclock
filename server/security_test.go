@@ -6,6 +6,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -109,7 +110,7 @@ func TestGuard(t *testing.T) {
 		t.Fatalf("old session still valid: %d", w.Code)
 	}
 	// Password survives a restart.
-	if !newGuard(g.path[:strings.LastIndex(g.path, "/")]).checkPassword("battery staple") {
+	if !newGuard(filepath.Dir(g.path)).checkPassword("battery staple") {
 		t.Fatal("password not persisted")
 	}
 }

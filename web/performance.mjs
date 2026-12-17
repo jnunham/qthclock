@@ -1,3 +1,4 @@
+import { gridFor } from "./dist/layout.js";
 // Run with Node 24 after rebuilding web/dist. No browser or live feeds needed.
 import assert from "node:assert/strict";
 import { SpotStore } from "./dist/store.js";
@@ -83,3 +84,18 @@ assert.equal(kept[0].id, 34999);
 live.prune(Math.max(Date.now(), now) + 3600001);
 assert.equal(live.size, 0);
 assert.equal(live.ratePerMin, 0);
+
+// Every preset must produce a rectangular CSS grid with a single map.
+for (const preset of ["wall","map","balanced","spots"]) {
+  const visible = ["dedx","needed","log","mySignal","openings","space"];
+  const { areas } = gridFor(preset, visible, 1366, 680, 14);
+  assert.ok(areas.every(row => row.length === areas[0].length));
+  for (const key of preset === "map" ? ["map"] : ["map", ...visible]) {
+    const rows = areas.filter(row => row.includes(key));
+    assert.ok(rows.length);
+    const column = rows[0].indexOf(key);
+    assert.ok(rows.every(row => row.indexOf(key) === column));
+    const start = areas.indexOf(rows[0]);
+    assert.deepEqual(areas.slice(start, start+rows.length), rows);
+  }
+}

@@ -264,3 +264,12 @@ QTHClock is a thin layer over data that other hams and organisations collect and
 - **Elwood Downey, WB0OEW (SK)**, whose [HamClock](https://www.clearskyinstitute.com/ham/HamClock/) inspired this project.
 
 If you run one of these services and would like QTHClock to use it differently, please open an issue.
+
+## Operating the display
+
+**Display** controls this browser. **Default** follows shared station settings and URL overrides. Desktop, Wall, Operating, Map, Night and Mobile override the presentation locally. Drag panels or use **Move up** in Custom to save an order on this device. Use the gear for station-wide changes. Narrow and portrait screens use a scrolling layout with navigation along the bottom.
+
+- Expand a panel with its corner button and return with Escape. Select the live indicator for feed ages. Quiet bands and hidden reports can make a source look older.
+- Point to a marker or needed station to link the map and list. Select a station to see the path, center the map or open DX Hunter. Country positions are approximate. Wheel and pinch zoom are local. The band selector and Bands now rows isolate a band on the map.
+- In Bands now, green indicates observed DX and blue indicates modeled conditions. Expand the weather guide for index definitions and trends. SFI history accumulates in this browser as fresh readings arrive.
+- For two-way navigation, save the trusted DX Hunter web address under Display and the trusted clock address under Watches in DX Hunter. Use the apps' normal URLs without credentials. The DX Hunter plugin supplies needed stations and marks watched calls with a star and a ring. Enable band following in DX Hunter and open one app from the other to link their tabs. Inferred band updates use the configured companion origin.

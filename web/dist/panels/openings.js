@@ -41,7 +41,7 @@ export class Openings {
       <h2 title="Numbers: DX stations on each continent heard strongly within about 500 miles of you in the last 15 minutes (brighter = more). Last column: Heard now when DX is being heard on the band; otherwise what the ionosphere over your grid (KC2G map) says.">Bands now <span class="muted">last 15 min</span></h2>
       <div class="osum"></div>
       <div class="orows"></div>
-      <div class="olegend muted"><span>number = DX stations heard strongly near you · brighter = more</span><span>last column: heard now, else the ionosphere over your grid</span></div>`;
+      <div class="olegend muted"><span>Counts = DX heard nearby · Green = heard · Blue = predicted · Amber = marginal</span></div>`;
         this.sum = this.el.querySelector(".osum");
         this.body = this.el.querySelector(".orows");
     }
@@ -75,11 +75,11 @@ export class Openings {
         const folded = BANDS.filter(isClosed);
         const shown = BANDS.filter((b) => !isClosed(b));
         morph(this.body, `
-      <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}<span class="vh">now</span></div>
+      <div class="orow head muted"><span></span>${CONTINENTS.map((c) => `<span>${c}</span>`).join("")}<span class="vh">outlook</span></div>
       ${shown.map((band) => {
             const e = ev.get(band);
             const cls = [!e ? "quiet" : "", active === band ? "cur" : "", busiest.includes(band) ? "best" : ""].filter(Boolean).join(" ");
-            return `<div class="orow ${cls}">
+            return `<div class="orow ${cls}" data-isolate="${band}" role="button" tabindex="0">
           <span class="chip" style="--c:${bandColor(band)}" title="${dxOn(band)} DX station${dxOn(band) === 1 ? "" : "s"} heard near you on ${band}">${band}</span>
           ${CONTINENTS.map((c) => {
                 const n = e?.dxBy.get(c)?.size ?? 0;
@@ -92,7 +92,7 @@ export class Openings {
             }).join("")}
           ${(() => {
                 const v = verdict(band, dxOn(band), iono, when);
-                return v ? `<span class="verdict ${v.cls}" title="${v.tip}">${v.short}</span>` : `<span class="verdict"></span>`;
+                return v ? `<span class="verdict ${v.cls}" title="${v.tip}">${v.short === "Open for DX" ? "Predicted DX" : v.short}</span>` : `<span class="verdict"></span>`;
             })()}
         </div>`;
         }).join("")}

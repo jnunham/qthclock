@@ -1,3 +1,4 @@
+import { display, localMode, screenLayout } from "./display.js";
 import "./auth.js"; // first: lets any request ask for the admin password
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides } from "./settings.js";
 import { SpotStore } from "./store.js";
@@ -102,9 +103,12 @@ async function main() {
     for (const [p] of sideItems)
         side.append(p.el);
     const ids = [[dedx, "dedx"], [needed, "needed"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"]];
+    let quiet = true;
     const applyLayout = () => {
         const root = document.documentElement;
-        root.dataset.theme = settings.theme;
+        const mode = localMode();
+        root.dataset.mode = mode;
+        root.dataset.theme = mode === "Night" ? "night" : settings.theme;
         setUnits(settings.units);
         root.style.setProperty("--scale", String(settings.scale));
         const visible = ids
@@ -113,17 +117,42 @@ async function main() {
             .map(([, id]) => id);
         const body = document.getElementById("body");
         const remPx = parseFloat(getComputedStyle(root).fontSize) || 16;
-        const g = gridFor(settings.preset, visible, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
+        const preset = mode === "Map" ? "map" : mode === "Wall" ? "wall" :
+            mode === "Operating" ? "spots" : mode === "Default" ? settings.preset : "balanced";
+        root.dataset.layout = preset;
+        const order = screenLayout(visible);
+        const g = gridFor(preset, order, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
+        if (mode !== "Custom" && preset === "balanced" && g.areas.length === 12) {
+            // Hand unused rows to the log and needed list on quiet bands.
+            if (quiet)
+                g.areas[9][2] = "log";
+            if ((dxhunter?.spots?.length ?? 0) > 4 && quiet)
+                g.areas[6][2] = "needed";
+        }
+        if (mode === "Custom" && order.length) {
+            g.columns = "minmax(0,1fr) minmax(0,1fr) minmax(21rem,32%)";
+            const right = order.slice(0, 4);
+            const bottom = order.slice(4);
+            const n = right.length;
+            const total = 3 * n;
+            g.rows = "repeat(" + total + ",minmax(0,1fr))";
+            g.areas = Array.from({ length: total }, (_, i) => [
+                ...(bottom.length && i >= 2 * n ? [bottom[0], bottom[1] || bottom[0]] : ["map", "map"]),
+                right[Math.floor(i / 3)]
+            ]);
+        }
         body.style.gridTemplateColumns = g.columns;
         body.style.gridTemplateRows = g.rows;
         body.style.gridTemplateAreas = g.areas.map((r) => `"${r.join(" ")}"`).join(" ");
         for (const [panel, id] of ids) {
             panel.el.hidden = !g.areas.some((r) => r.includes(id));
             panel.el.style.gridArea = id;
+            panel.el.style.order = String(mode === "Custom" ? order.indexOf(id) + 1 :
+                ["needed", "openings", "dedx", "mySignal", "space", "log"].indexOf(id) + 1);
         }
         document.getElementById("map-wrap").style.gridArea = "map";
     };
-    window.addEventListener("resize", () => applyLayout());
+    window.addEventListener("resize", () => { applyLayout(); refresh(); });
     applyLayout();
     const applyShared = (s) => {
         shared = s;
@@ -167,8 +196,8 @@ async function main() {
                 cfg.dxhunter = on;
                 if (legendNeed)
                     legendNeed.hidden = !on;
-                applyLayout();
             }
+            applyLayout();
             refresh();
         },
         settings: (s) => {
@@ -189,9 +218,11 @@ async function main() {
         },
     });
     const select = (sel) => {
+        controls.show(sel);
         manual = sel ? { sel: { ...sel, reason: "manual" }, at: Date.now() } : undefined;
         refresh();
     };
+    const controls = display(cfg, map, applyLayout, refresh, select);
     // Calm display: the clock ticks every second; the map and panels redraw
     // every few seconds (or right away when you change something).
     const SLOW_MS = 5000;
@@ -233,6 +264,21 @@ async function main() {
             now, spots, allCount: store.size, ratePerMin: store.ratePerMin,
             solar, connected, dx, select, qsos, wavelog, dxhunter, onAir, active,
         };
+        if (slow) {
+            const bands = new Set();
+            for (const spot of spots) {
+                if (spot.rel === "me")
+                    bands.add(spot.b);
+                if (bands.size > 2)
+                    break;
+            }
+            const nowQuiet = bands.size <= 2;
+            if (quiet !== nowQuiet) {
+                quiet = nowQuiet;
+                applyLayout();
+            }
+        }
+        controls.update(ctx);
         run(topbar, ctx);
         if (slow) {
             lastSlow = now;

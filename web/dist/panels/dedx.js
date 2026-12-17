@@ -57,7 +57,7 @@ export class DeDx {
         }
         morph(this.el, `
       <div class="col">
-        <h2>DE</h2>
+        <h2>DE <button class="expand-de" aria-label="Expand or restore station details">⛶</button></h2>
         <div class="big">${cfg.callsign || "NOCALL"}</div>
         ${deHtml}
       </div>

@@ -62,7 +62,7 @@ type Ionosonde struct {
 	Station string   `json:"station"`
 	Km      float64  `json:"km"`
 	At      int64    `json:"at"`             // unix ms
-	CS      int      `json:"cs"`             // KC2G/GIRO confidence score, 0-100
+	CS      float64  `json:"cs"`             // KC2G/GIRO confidence score, 0-100
 	MUF     *float64 `json:"muf,omitempty"`  // MUF(3000)F2, MHz
 	FoF2    *float64 `json:"fof2,omitempty"` // F2 critical frequency, MHz
 	FoEs    *float64 `json:"foes,omitempty"` // sporadic E critical frequency, MHz
@@ -718,7 +718,7 @@ const kc2gStations = "https://prop.kc2g.com/api/stations.json"
 // zone; station longitudes run 0-360 degrees east.
 type ionoRow struct {
 	Time string   `json:"time"`
-	CS   int      `json:"cs"`
+	CS   float64  `json:"cs"`
 	MUFD *float64 `json:"mufd"`
 	FoF2 *float64 `json:"fof2"`
 	FoEs *float64 `json:"foes"`
@@ -768,7 +768,7 @@ func nearestIonosonde(rows []ionoRow, lat, lon float64, now time.Time) *Ionosond
 	for _, tier := range ionoTiers {
 		var best *Ionosonde
 		for _, x := range rows {
-			if x.CS < tier.minCS || x.MUFD == nil {
+			if x.CS < float64(tier.minCS) || x.MUFD == nil {
 				continue
 			}
 			t, err := time.Parse("2006-01-02T15:04:05", x.Time)

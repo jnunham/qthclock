@@ -46,10 +46,13 @@ export class SpaceWeather {
         // Built once; updates only touch the parts that changed, so the aurora
         // image is never torn down and redrawn.
         this.el.innerHTML = `
-      <h2>Space weather</h2>
+      <h2>Space weather <span class="reading"></span></h2>
       <div class="sw-verdict"></div>
       <div class="sw-rows"></div>
       <div class="sw-nums muted"></div>
+      <details class="trends"><summary>Index trends &amp; guide</summary>
+        <div class="trend-lines"></div><div class="sw-guide"></div>
+      </details>
       <div class="sw-charts">
         <figure class="sw-aurora">
           <div class="muted hint sw-wait">Aurora forecast loading…</div>
@@ -101,6 +104,10 @@ export class SpaceWeather {
             s.xray ? n("X-ray", s.xray, "Flare strength: M and X class flares fade out daytime HF") : "",
             ioText,
         ].filter(Boolean).join(" · "));
+        const stamp = this.el.querySelector(".reading");
+        stamp.textContent = (now - s.updated > 1800000 ? "Stale · " : "Updated ") + ago(s.updated, now);
+        stamp.classList.toggle("stale", now - s.updated > 1800000);
+        this.trends(s);
         this.set("kp", kpChart(s, now));
         this.set("cap", s.hpiN != null
             ? `Auroral oval · power N ${f(s.hpiN)} / S ${f(s.hpiS)} GW`
@@ -122,6 +129,32 @@ export class SpaceWeather {
                 this.auroraVersion = 0; // try again on the next update
             });
         }
+    }
+    trendStamp = 0;
+    trends(s) {
+        if (s.updated === this.trendStamp)
+            return;
+        this.trendStamp = s.updated;
+        const values = JSON.parse(localStorage.getItem("qth.flux") || "[]");
+        const t = s.sfiAt || s.updated;
+        if (s.sfi != null && (!values.length || t - values[values.length - 1][0] >= 3600000)) {
+            values.push([t, s.sfi]);
+            localStorage.setItem("qth.flux", JSON.stringify(values.slice(-72)));
+        }
+        const series = (label, v) => {
+            if (v.length < 2)
+                return label + " · Collecting readings";
+            const low = Math.min(...v), range = Math.max(...v) - low || 1;
+            const trend = v[v.length - 1] - v[v.length - 2];
+            return label + " " + v.map(x => "▁▂▃▄▅▆▇█"[Math.round(7 * (x - low) / range)]).join("") + " " + (trend > 0 ? "↑" : trend < 0 ? "↓" : "→");
+        };
+        const lines = this.el.querySelector(".trend-lines");
+        const forecast = (s.kpFc || []).filter(x => x.t > Date.now()).slice(0, 24);
+        const peaks = [0, 8, 16].map(i => forecast.slice(i, i + 8).map(x => x.kp)).map(v => v.length ? Math.max(...v) : "—");
+        lines.textContent = [series("SFI", values.slice(-24).map(x => x[1])), series("Kp", (s.kp24 || []).map(x => x.kp)),
+            "Forecast peak Kp · next three days: " + peaks.join(" / ")].join("\n");
+        const guide = this.el.querySelector(".sw-guide");
+        guide.textContent = Array.from(this.parts.nums.querySelectorAll("[title]"), e => e.title).join("\n");
     }
     set(part, html) {
         if (this.last[part] === html)

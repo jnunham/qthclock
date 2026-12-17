@@ -9,7 +9,7 @@ import (
 )
 
 const sample = `{"spots":[
- {"call":"3Y0J","entity":"Bouvet","dxcc":24,"khz":14074.5,"band":"20m","mode":"FT8","spotter":"N0CALL","source":"WSJT-X","snr":-12,"distance":null,"age":30},
+ {"call":"3Y0J","watched":true,"entity":"Bouvet","dxcc":24,"khz":14074.5,"band":"20m","mode":"FT8","spotter":"N0CALL","source":"WSJT-X","snr":-12,"distance":null,"age":30},
  {"call":"VP8XYZ","entity":"Falkland Islands","dxcc":141,"khz":7074.0,"band":"40m","mode":"FT8","spotter":"K1TTT","source":"RBN","snr":5,"distance":61.2,"age":300}],
  "visible":2,"stats":{"worked":120,"confirmed":87,"unconfirmed":33,"atno":220},
  "sync":"Current","profile":"ATNO"}`
@@ -35,7 +35,7 @@ func TestFetchDashboard(t *testing.T) {
 		t.Fatalf("unexpected state %+v", st)
 	}
 	s := st.Spots[0]
-	if s.Call != "3Y0J" || s.DXCC != 24 || s.Src != "WSJT-X" || *s.SNR != -12 || s.Lat == nil || st.At-s.T != 30_000 {
+	if !s.Watched || s.Call != "3Y0J" || s.DXCC != 24 || s.Src != "WSJT-X" || *s.SNR != -12 || s.Lat == nil || st.At-s.T != 30_000 {
 		t.Fatalf("unexpected spot %+v", s)
 	}
 

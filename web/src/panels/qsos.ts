@@ -40,28 +40,13 @@ export class QSOPanel implements Panel {
         <td class="muted name"><span>${where}</span></td>
       </tr>${where ? `<tr class="where"><td></td><td colspan="5"><span>${where}</span></td></tr>` : ""}`;
     }).join("")}</tbody></table>` + wlError);
-    this.fit();
-  }
-
-  /**
-   * Hide QSOs that would be cut off at the bottom of the panel: whole
-   * QSOs (both lines) or none. Hidden with visibility, touching only rows
-   * whose state changes, so an unchanged list doesn't relayout or repaint.
-   */
-  private fit(): void {
-    const box = this.el.getBoundingClientRect();
-    if (!this.el.isConnected || box.height === 0) return; // not on screen yet
-    const bottom = box.bottom - 4;
-    const set = (el: HTMLElement, want: string) => { if (el.style.visibility !== want) el.style.visibility = want; };
-    this.list.querySelectorAll<HTMLTableRowElement>("tr.q").forEach((r, i) => {
-      const w = r.nextElementSibling?.classList.contains("where") ? r.nextElementSibling as HTMLElement : undefined;
-      const end = (w && getComputedStyle(w).display !== "none" ? w : r).getBoundingClientRect().bottom;
-      const want = i === 0 || end <= bottom ? "" : "hidden";
-      set(r, want);
-      if (w) set(w, want);
+    this.list.querySelectorAll<HTMLElement>("tr.q").forEach((row,i)=>{
+      const q=ctx.qsos[i];
+      row.tabIndex=0;
+      row.onclick=()=>ctx.select({call:q.call,grid:q.grid,lat:q.lat,lon:q.lon});
+      row.onkeydown=e=>{ if(e.key==="Enter") row.click(); };
     });
   }
-
 }
 
 function esc(s: string): string {

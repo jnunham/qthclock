@@ -1,5 +1,6 @@
 import { morph } from "../dom.js";
 import { km } from "../astro.js";
+import { ionosphere } from "../bandmodel.js";
 import { assess } from "../conditions.js";
 /** Geomagnetic status words, from Kp. */
 export function kpStatus(kp) {
@@ -27,12 +28,22 @@ function ago(at, now) {
     return m < 2 ? "now" : m < 90 ? `${m}m ago` : m < 48 * 60 ? `${Math.round(m / 60)}h ago` : `${Math.round(m / 1440)}d ago`;
 }
 const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-/**
- * Space weather: a plain-language verdict on what space weather is doing to
- * HF right now (upper bands, geomagnetic storms, flare blackouts, polar
- * absorption, sporadic E, 3-day outlook), with the raw numbers tucked into
- * one small line and the aurora / Kp charts shown only when there's room.
- */
+/** Reference scales for display only. Always show the actual reading, even
+ * when it exceeds the dial, and distinguish missing readings from zero. */
+function dial(label, value, max, tip, decimals = 0, unit = "", color = "var(--accent)") {
+    const valid = value != null && Number.isFinite(value);
+    const amount = valid ? Math.max(0, Math.min(100, 100 * value / max)) : 0;
+    const text = valid ? value.toFixed(decimals) : "—";
+    const description = esc(`${label} · ${tip}. Dial 0–${max} ${unit}`);
+    return `<div class="sw-dial" title="${description}">
+    <span>${label} <small>${unit}</small></span>
+    <svg viewBox="0 0 100 54" aria-hidden="true">
+      <path d="M7 49 A43 43 0 0 1 93 49"/>
+      ${amount ? `<path d="M7 49 A43 43 0 0 1 93 49" pathLength="100" style="stroke:${color}" stroke-dasharray="${amount} 100"/>` : ""}
+    </svg>
+    <b>${text}</b>
+  </div>`;
+}
 export class SpaceWeather {
     cfg;
     el;
@@ -48,8 +59,8 @@ export class SpaceWeather {
         this.el.innerHTML = `
       <h2>Space weather <span class="reading"></span></h2>
       <div class="sw-verdict"></div>
+      <div class="sw-nums"></div>
       <div class="sw-rows"></div>
-      <div class="sw-nums muted"></div>
       <details class="trends"><summary>Index trends &amp; guide</summary>
         <div class="trend-lines"></div><div class="sw-guide"></div>
       </details>
@@ -85,25 +96,29 @@ export class SpaceWeather {
         const bandsPanel = document.querySelector(".panel.openings");
         const bandsShown = !!bandsPanel && bandsPanel.offsetParent !== null;
         this.set("rows", a.rows.filter((r) => !(bandsShown && r.key === "bands")).map((r) => `<div class="sw-row ${r.level}" title="${esc(r.detail)}"><div class="t">${esc(r.title)}</div><div class="st">${esc(r.status)}</div>${r.chips ? `<div class="sw-chips">${r.chips.map((c) => `<span class="l${c.level}" title="${c.band}: ${c.level ? `${c.dx} DX station${c.dx === 1 ? "" : "s"} heard near you${c.level === 3 ? " (the busiest band)" : ""}` : "no DX heard"}">${c.band.replace("m", "")}</span>`).join("")}</div>${r.legend ? `<div class="sw-legend">${esc(r.legend)}</div>` : ""}` : ""}<div class="d">${esc(r.detail)}</div></div>`).join(""));
-        // The numbers behind it, for those who want them (hover for meaning).
+        const ion = ionosphere(s);
+        const source = ion?.from ?? s.ionoNote ?? "No ionospheric reading";
+        const kp = s.kp == null ? undefined : kpStatus(s.kp);
+        const gauges = [
+            dial("SFI", s.sfi, 300, "Solar flux at 10.7 cm", 0, "", "var(--fair)"),
+            dial("SSN", s.ssn, 300, "Sunspot number", 0, "", "var(--fair)"),
+            dial("Kp", s.kp, 9, "Geomagnetic activity · " + (kp?.text ?? "No reading"), 1, "", kp ? `var(--${kp.level})` : undefined),
+            dial("MUF", ion?.muf, 50, "Maximum usable frequency from " + source, 1, "MHz"),
+            dial("foF2", ion?.fof2, 15, "F2 critical frequency from " + source, 1, "MHz"),
+            dial("A", s.a, 100, "Daily geomagnetic activity"),
+        ];
         const io = s.iono;
-        const map = s.ionoMap;
-        const ioText = map && (map.muf != null || map.fof2 != null)
-            ? `<span title="KC2G's ionosphere map read at your grid: every ionosonde's latest reading blended into the IRI model (prop.kc2g.com)${io ? `. Nearest sounder: ${esc(io.station.split(",")[0])}, ${km(io.km)}` : ""}">${map.muf != null ? `MUF ${map.muf.toFixed(1)}` : ""}${map.muf != null && map.fof2 != null ? " · " : ""}${map.fof2 != null ? `foF2 ${map.fof2.toFixed(1)}` : ""} MHz (KC2G map)</span>`
-            : io
-                ? `<span title="Nearest ionosonde with a usable reading (KC2G / GIRO), confidence ${io.cs}%${io.cs < 60 ? ", lower than usual" : ""}">ionosonde ${esc(io.station.split(",")[0])} ${km(io.km)} · ${ago(io.at, now)}${io.cs < 60 ? " (low confidence)" : ""}</span>`
-                : `<span title="${esc(s.ionoNote ?? "No ionosonde data yet")}; upper-band status is estimated from solar flux">no nearby ionosonde: estimated</span>`;
-        const n = (label, v, tip) => `<span title="${tip}">${label} ${v}</span>`;
-        this.set("nums", [
-            n("SFI", f(s.sfi), "Solar flux: higher means the upper bands open more"),
-            n("SSN", f(s.ssn), "Sunspot number"),
-            n("Kp", f(s.kp, 1), "Geomagnetic activity 0–9: 5 or more is a storm"),
-            n("A", f(s.a), "Daily geomagnetic activity: under 20 is quiet"),
-            s.wind != null ? n("wind", `${f(s.wind)} km/s`, "Solar wind speed: over 500 can stir up storms") : "",
-            s.bz != null ? n("Bz", f(s.bz), "Solar wind magnetic field: strongly negative (south) can trigger storms") : "",
-            s.xray ? n("X-ray", s.xray, "Flare strength: M and X class flares fade out daytime HF") : "",
-            ioText,
-        ].filter(Boolean).join(" · "));
+        const origin = s.ionoMap && (s.ionoMap.muf != null || s.ionoMap.fof2 != null)
+            ? "KC2G map · " + ago(s.ionoMap?.at, now)
+            : io ? `${io.station.split(",")[0]} · ${km(io.km)} · ${ago(io.at, now)} · ${io.cs}% confidence`
+                : "No local ionosphere data";
+        const extra = [
+            s.wind != null ? `<span title="Solar wind speed">Wind <b>${f(s.wind)}</b> km/s</span>` : "",
+            s.bz != null ? `<span title="North–south magnetic field">Bz <b>${f(s.bz, 1)}</b> nT</span>` : "",
+            s.xray ? `<span title="Solar flare strength">X-ray <b>${esc(s.xray)}</b></span>` : "",
+        ].join("");
+        this.set("nums", `<div class="sw-dials">${gauges.join("")}</div>
+      <div class="sw-origin muted">${esc(origin)}</div><div class="sw-extra">${extra}</div>`);
         const stamp = this.el.querySelector(".reading");
         stamp.textContent = (now - s.updated > 1800000 ? "Stale · " : "Updated ") + ago(s.updated, now);
         stamp.classList.toggle("stale", now - s.updated > 1800000);

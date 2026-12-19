@@ -775,6 +775,14 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 /* The Wall strip can be both short and narrow. Fit ten band rows and
    six contacts against the actual panel dimensions, including text zoom. */
 @media (min-width:900px) and (orientation:landscape) {
+  :root[data-layout=wall] #side .needed:not(.expanded) {
+    container-type:size;
+    padding-inline:min(.65rem,.45vw);
+  }
+  :root[data-layout=wall] #side .needed:not(.expanded) .list { flex:1; overflow-anchor:none; }
+  :root[data-layout=wall] #side .needed:not(.expanded) table { font-size:min(1rem,5.2cqw); }
+  :root[data-layout=wall] #side .needed:not(.expanded) h2 { font-size:min(1rem,5cqw); }
+  :root[data-layout=wall] #side .needed:not(.expanded) .dxnums { font-size:min(.82rem,4.3cqw); }
   :root[data-layout=wall] #side :is(.openings,.qsos):not(.expanded) {
     padding-inline:min(.8rem, .45vw);
     container-type:size;
@@ -873,4 +881,37 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
   #side .orow {grid-template-columns:2.7rem repeat(6,minmax(0,1fr)) 5.8rem}
   #side .orow .verdict {font-size:.68rem}
   #jump button {font-size:.8rem}
+}
+
+.dxpager { display:flex; align-items:center; justify-content:space-between; flex:none;
+  font-size:min(.82rem,4.6cqw); font-variant-numeric:tabular-nums; color:var(--muted); }
+.dxpager button { color:var(--accent); background:var(--panel-2); border:0; border-radius:.35em;
+  font:inherit; font-weight:600; padding:.23em .65em; cursor:pointer; }
+.dxpager button:not(.toggle) { font-size:1.45em; padding:0 .55em; }
+.sw-dials { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:.35em; }
+.sw-dial { position:relative; display:flex; flex-direction:column; align-items:center;
+  background:var(--panel-2); border-radius:.45em; padding:.32em 0 .24em;
+  font-size:min(1rem,4.25cqw); cursor:help; }
+.sw-dial span { font-size:.82em; font-weight:600; letter-spacing:.04em; }
+.sw-dial small { color:var(--muted); font-size:.82em; }
+.sw-dial svg { width:5.6em; fill:none; stroke:var(--line); stroke-width:7; stroke-linecap:round; }
+.sw-dial b { position:absolute; bottom:.32em; font-size:1.23em; line-height:1; }
+.sw-origin { text-align:center; margin:.14rem 0; font-size:.72rem; }
+.sw-extra { display:flex; flex-wrap:wrap; justify-content:space-evenly; gap:.12rem .5rem;
+  font-size:.78rem; color:var(--muted); }
+.sw-extra b { color:var(--text); }
+@container (min-width:42rem) { .sw-dials { grid-template-columns:repeat(6,minmax(0,1fr)); } }
+@container (max-height:38rem) {
+  :root[data-layout=wall] .space:not(.expanded) .sw-row .d { display:none; }
+  :root[data-layout=wall] .space:not(.expanded) .sw-charts { grid-template-columns:1fr 1fr; grid-template-rows:1fr; }
+}
+
+@container (max-height:30rem) {
+  :root[data-layout=wall] #side .space:not(.expanded) :is(h2,.sw-row .t,.sw-row .st,.trends summary) {
+    font-size:min(1rem,4.3cqw);
+  }
+  :root[data-layout=wall] #side .space:not(.expanded) :is(.sw-extra,.sw-origin,.sw-head span) {
+    font-size:min(.8rem,3.75cqw);
+  }
+  :root[data-layout=wall] #side .space:not(.expanded) .sw-head b { font-size:min(1.25rem,5cqw); }
 }

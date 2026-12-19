@@ -1,3 +1,4 @@
+import { pageStarts } from "./dist/panels/needed.js";
 import { gridFor } from "./dist/layout.js";
 // Run with Node 24 after rebuilding web/dist. No browser or live feeds needed.
 import assert from "node:assert/strict";
@@ -99,3 +100,8 @@ for (const preset of ["wall","map","balanced","spots"]) {
     assert.deepEqual(areas.slice(start, start+rows.length), rows);
   }
 }
+
+// Wall paging includes wrapped country names and a short final page.
+assert.deepEqual(pageStarts([20, 40, 20, 20, 40], 60), [0, 2, 4]);
+assert.deepEqual(pageStarts([20, 20], 40), [0]);
+assert.deepEqual(pageStarts([90, 15, 15], 30), [0, 1]);

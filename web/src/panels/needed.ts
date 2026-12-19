@@ -17,20 +17,91 @@ export class NeededPanel implements Panel {
   private body: HTMLElement;
   private firstSeen = new Map<string, number>();
   private primed = false;
+  private pager: HTMLElement;
+  private paused = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  private resumeAt = 0;
+  private starts = [0];
+  private page = 0;
+  private lastRows = "";
 
   constructor(private cfg: ServerConfig) {
     this.el = document.createElement("section");
     this.el.className = "panel needed";
-    this.el.innerHTML = `<h2>DXCC needed <span class="src"></span></h2><div class="dxstats"></div><div class="list"></div>`;
+    this.el.innerHTML = `<h2>DXCC needed <span class="src"></span></h2><div class="dxstats"></div><div class="list"></div>
+      <div class="dxpager" hidden>
+        <button type="button" aria-label="Previous stations">‹</button>
+        <span></span><button type="button" class="toggle"></button>
+        <button type="button" aria-label="Next stations">›</button>
+      </div>`;
     this.head = this.el.querySelector(".dxstats")!;
     this.body = this.el.querySelector(".list")!;
+    this.pager = this.el.querySelector(".dxpager")!;
+    const [back, toggle, next] = this.pager.querySelectorAll("button");
+    const label = () => { toggle.textContent = this.paused ? "Play" : "Pause"; };
+    label();
+    toggle.onclick = () => { this.paused = !this.paused; label(); };
+    back.onclick = () => this.advance(-1);
+    next.onclick = () => this.advance(1);
+    const hold = () => { this.resumeAt = Date.now() + 12000; };
+    for (const event of ["pointermove", "pointerdown", "wheel", "keydown"]) {
+      this.el.addEventListener(event, hold, { passive: true });
+    }
+    const observer = new ResizeObserver(() => this.fit());
+    observer.observe(this.body);
+    observer.observe(this.el);
+    window.setInterval(() => {
+      if (this.paused || this.pager.hidden || document.hidden || this.el.hidden ||
+          this.body.matches(":focus-within") || Date.now() < this.resumeAt) return;
+      this.advance(1);
+    }, 8000);
+  }
+
+  private fit() {
+    const rows = Array.from(this.body.querySelectorAll("tr"));
+    const wall = document.documentElement.dataset.layout === "wall" &&
+      !this.el.classList.contains("expanded") && getComputedStyle(this.el).containerType === "size";
+    this.starts = [0];
+    for (const row of rows) row.hidden = false;
+    if (wall && rows.length && this.body.clientHeight) {
+      // Test the full list before reserving any room for controls.
+      const available = this.body.clientHeight + this.pager.offsetHeight;
+      if (this.body.scrollHeight > available + 1) {
+        this.pager.hidden = false;
+        const heights = rows.map(row => row.getBoundingClientRect().height);
+        this.starts = pageStarts(heights, this.body.clientHeight - 1);
+      }
+    }
+    this.pager.hidden = this.starts.length === 1;
+    this.page = Math.min(this.page, this.starts.length - 1);
+    this.showPage();
+  }
+
+  private advance(direction: number) {
+    this.page = (this.page + direction + this.starts.length) % this.starts.length;
+    this.showPage();
+  }
+
+  private showPage() {
+    if (this.pager.hidden) return;
+    const rows = this.body.querySelectorAll("tr");
+    const start = this.starts[this.page];
+    const end = this.starts[this.page + 1] ?? rows.length;
+    rows.forEach((row, i) => { row.hidden = i < start || i >= end; });
+    this.pager.querySelector("span")!.textContent = `${start + 1}–${end} / ${rows.length}`;
   }
 
   update(ctx: UpdateContext): void {
     const d = ctx.dxhunter;
     const src = this.el.querySelector<HTMLElement>("h2 .src")!;
     const n = d?.ok ? d.total ?? d.spots?.length ?? 0 : 0;
-    src.textContent = [d?.profile, n ? `${n} on air` : ""].filter(Boolean).join(" · ");
+    const received = d?.spots?.length ?? 0;
+    const count = received < n ? `${received} of ${n}` : String(n);
+    src.textContent = [d?.profile, n ? `${count} on air` : ""].filter(Boolean).join(" · ");
+    if (!received || !d?.ok || d.off) {
+      this.pager.hidden = true;
+      this.lastRows = "";
+      this.page = 0;
+    }
     if (!d || d.off || (!d.ok && !d.error)) {
       morph(this.head, "");
       morph(this.body, `<div class="muted hint">${this.cfg.dxhunter
@@ -93,6 +164,10 @@ export class NeededPanel implements Panel {
     }).join("");
     morph(this.body, `<table><tbody>${rows}</tbody></table>`);
 
+    if (rows !== this.lastRows) {
+      this.lastRows = rows;
+      this.fit();
+    }
     this.body.querySelectorAll<HTMLElement>("tr[data-call]").forEach((tr) => {
       const s = spots[Number(tr.dataset.index)];
       tr.onkeydown = e => { if (e.key === "Enter") tr.click(); };
@@ -101,6 +176,20 @@ export class NeededPanel implements Panel {
     });
   }
 
+}
+
+/** Pack whole rows without skipping an oversized row or repeating the last page. */
+export function pageStarts(heights: number[], capacity: number): number[] {
+  const starts = [0];
+  let used = 0;
+  heights.forEach((height, i) => {
+    if (i && used + height > capacity) {
+      starts.push(i);
+      used = 0;
+    }
+    used += height;
+  });
+  return starts;
 }
 
 function pick(ctx: UpdateContext, s: NeededSpot) {

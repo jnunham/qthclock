@@ -169,6 +169,8 @@ If you run [DX Hunter](https://github.com/jnunham/dxhunter), QTHClock can show t
 
 DX Hunter decides what counts as "needed" (ATNO, unconfirmed, band or digital DXCC) and which receivers count, from its own filters. Turn it on in **Settings › Plugins › DX Hunter** with DX Hunter's address (e.g. `https://192.0.2.10:8096`) and the username and password you created in DX Hunter's setup wizard. Leave *Accept a self-signed HTTPS certificate* ticked: DX Hunter makes its own. `./qthclock -check-dxhunter` tests the connection from a terminal. The panel itself can be hidden under Settings › Panels.
 
+In Wall mode, DXCC needed cycles through complete pages of received stations every eight seconds. Use the arrows to step through the list or Pause to hold a page. Reduced motion starts the list paused. Expand the panel for a manually scrollable list. When the heading shows fewer stations than are on air, increase `dxhunter.maxSpots` to request more.
+
 By default the plugin requests just the first `maxSpots` opportunities (12 by default, up to 250) every `intervalSeconds` seconds. Older servers automatically use the dashboard endpoint. For faster updates set `"stream": true` inside `dxhunter` in your config file and restart QTHClock. The optional stream sends a snapshot every three seconds. If streaming fails, QTHClock polls and retries.
 
 After building the frontend with `make web`, run `node web/performance.mjs` with Node 24 to check display windows, spot retention, map projection, style groups and arc eviction.

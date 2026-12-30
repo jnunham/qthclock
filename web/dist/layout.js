@@ -1,3 +1,23 @@
+/** Eighteen tracks let the map take five ninths of the height independently
+ * of the right-hand stack. Keep all enabled panels on screen together. */
+export function compactGrid(order) {
+    const below = order.filter(id => id === "openings" || id === "space");
+    const side = order.filter(id => id !== "openings" && id !== "space");
+    const widths = Array(Math.max(1, below.length)).fill("minmax(0,1fr)");
+    if (side.length)
+        widths.push("36%");
+    const map = Array(Math.max(1, below.length)).fill("map");
+    const areas = Array.from({ length: 18 }, (_, i) => {
+        const left = below.length && i >= 10 ? below : map;
+        if (!side.length)
+            return left;
+        // Four panels get 4/5/5/4 tracks to give both lists more room.
+        const index = side.length === 4 ? Math.floor((i + 1) / 5)
+            : Math.floor(i * side.length / 18);
+        return [...left, side[index]];
+    });
+    return { columns: widths.join(" "), rows: "repeat(18,minmax(0,1fr))", areas };
+}
 // The map looks best between these height/width ratios: 110° to 180° of
 // latitude over 360° of longitude. Outside that it shows empty bands.
 const MIN_RATIO = 110 / 360, MAX_RATIO = 180 / 360;

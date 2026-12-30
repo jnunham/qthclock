@@ -1,7 +1,7 @@
 import { MAX_ZOOM_STEPS } from "./panels/map.js";
 import { bearing, distanceKm, km } from "./astro.js";
 import { BANDS } from "./bands.js";
-export const labels = { needed: "Needed DX", dedx: "Station & DX", log: "Log", mySignal: "My signal", openings: "Bands", space: "Weather" };
+const labels = { needed: "Needed DX", dedx: "Station & DX", log: "Log", mySignal: "My signal", openings: "Bands", space: "Weather" };
 const prefs = JSON.parse(localStorage.getItem("qth.screen") || "{}");
 const save = () => localStorage.setItem("qth.screen", JSON.stringify(prefs));
 const id = (key) => document.getElementById(key);

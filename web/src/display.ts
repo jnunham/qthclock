@@ -4,7 +4,7 @@ import { bearing, distanceKm, km } from "./astro.js";
 import { BANDS } from "./bands.js";
 import type { PanelId } from "./layout.js";
 
-export const labels = { needed:"Needed DX", dedx:"Station & DX", log:"Log", mySignal:"My signal", openings:"Bands", space:"Weather" };
+const labels = { needed:"Needed DX", dedx:"Station & DX", log:"Log", mySignal:"My signal", openings:"Bands", space:"Weather" };
 const prefs = JSON.parse(localStorage.getItem("qth.screen") || "{}");
 const save = () => localStorage.setItem("qth.screen", JSON.stringify(prefs));
 const id = (key:string) => document.getElementById(key)!;

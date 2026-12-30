@@ -918,30 +918,53 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
   :root[data-layout=wall] #side .space:not(.expanded) .sw-head b { font-size:min(1.25rem,5cqw); }
 }
 
-/* Dedicated landscape displays. Scale text against both dimensions while
-   keeping the panel switcher and settings reachable with a finger. */
+/* Pi landscape dashboard. Match the layout to the shorter dimension so
+   a short display still has room for the band matrix and the full log. */
 :root[data-compact] {
-  font-size: clamp(11px, calc(min(1.5vw, 2.5vh) * var(--scale)), 18px);
+  font-size:clamp(8px, calc(min(1.31vw, 2.2vh) * var(--scale)), 19px);
 }
-[data-compact] #app { height:100dvh; padding:5px; gap:5px; }
-[data-compact] #topbar { gap:.75rem; padding:.4rem .7rem; }
+[data-compact] #app { height:100dvh; padding:.3rem; gap:.3rem; }
+[data-compact] #body { gap:.3rem; }
+[data-compact] #topbar { gap:.8rem; padding:.3rem 3.8rem .3rem .6rem; }
 [data-compact] #topbar .utc { font-size:2.25rem; white-space:nowrap; }
 [data-compact] #topbar .radio { min-width:0; flex:1; overflow:auto; }
 [data-compact] #topbar .radio .idle { min-width:0; }
 [data-compact] #topbar .radio .why,
 [data-compact] #topbar .status .muted,
-[data-compact] #topbar .solar, [data-compact] #legend { display:none; }
-[data-compact] #displayMenu { min-height:36px; }
-:root[data-compact] #gear { opacity:1; bottom:5px; right:5px; width:42px; height:42px; }
-[data-compact] #panelTabs { display:flex; gap:4px; padding-right:47px; }
-#panelTabs button {
-  flex:1; min-height:42px; font:inherit; font-weight:600; cursor:pointer;
-  border:1px solid var(--line); border-radius:.45rem; background:var(--panel); color:var(--text);
+[data-compact] #legend { display:none; }
+[data-compact] #topbar .solar { gap:.4rem; }
+[data-compact] #topbar .stat .value { font-size:1.2rem; }
+[data-compact] #gear { right:.9rem; top:1.05rem; bottom:auto; }
+[data-compact] #side>.panel:not(.expanded) {
+  padding:.3rem .5rem; line-height:1.15; scrollbar-width:none;
 }
-#panelTabs button[aria-pressed=true] { background:var(--accent); color:var(--bg); }
-[data-compact] #selection { bottom:54px; }
-[data-compact] #side .dedx:not(.expanded) { flex-direction:column !important; }
-[data-compact] #side .dedx:not(.expanded) .col+.col { border:0; border-top:1px solid var(--line); padding:.75rem 0 0; }
-@media (max-width:900px) {
-  [data-compact] #topbar .needed-badge { display:none; }
+[data-compact] #side .panel:not(.expanded) h2 { font-size:.9rem; margin-bottom:.25rem; }
+[data-compact] #side .dedx { gap:.4rem; }
+[data-compact] #side .dedx .col+.col { padding-left:.4rem; }
+[data-compact] #side .dedx .big { font-size:1.3rem; }
+[data-compact] #side .dedx .path { gap:.3rem; margin:.1rem 0; }
+[data-compact] #side .panel:not(.expanded) table { font-size:.95rem; line-height:1.2; }
+[data-compact] #side .panel:not(.expanded) td { padding:.08rem .2rem; }
+[data-compact] #side .qsos:not(.expanded) td.name { display:table-cell; }
+[data-compact] #side .qsos:not(.expanded) .name span { -webkit-line-clamp:1; }
+[data-compact] #side .qsos:not(.expanded) tr.where { display:none; }
+[data-compact] #side .needed .dxnums { margin:.16rem 0; }
+[data-compact] #side .openings:not(.expanded) .olegend { display:none; }
+[data-compact] #side .openings:not(.expanded) .orows { min-height:0; gap:.1rem; }
+[data-compact] #side .openings:not(.expanded) .orow { gap:.15rem; line-height:1; }
+[data-compact] #side .openings:not(.expanded) .verdict { font-size:.8rem; padding:.08rem; }
+[data-compact] #side .space:not(.expanded) { gap:.2rem; }
+[data-compact] #side .space:not(.expanded) .sw-dials { grid-template-columns:repeat(6,minmax(0,1fr)); }
+[data-compact] #side .space:not(.expanded) .sw-dial svg { width:96%; }
+[data-compact] #side .space:not(.expanded) .sw-rows { gap:.1rem; }
+[data-compact] #side .space:not(.expanded) .sw-row { padding:.08rem .3rem; }
+[data-compact] #side .space:not(.expanded) :is(.d,.sw-legend,.trends) { display:none; }
+
+[data-compact] #side .summary:not(.expanded) .rows { overflow:auto; scrollbar-width:none; }
+@container (min-width:26.01rem) {
+  [data-compact] #side .summary:not(.expanded) .srow {
+    grid-template-columns:3.4rem minmax(0,1fr) 1.6rem 5.8rem 9rem; gap:.35rem;
+  }
 }
+[data-compact] #side .space:not(.expanded) .sw-row :is(.t,.st) { font-size:.94rem; }
+[data-compact] #side .space:not(.expanded) .sw-rows { justify-content:space-evenly; flex:1 0 auto; }

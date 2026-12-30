@@ -1,5 +1,5 @@
 import { pageStarts } from "./dist/panels/needed.js";
-import { gridFor } from "./dist/layout.js";
+import { compactGrid, gridFor } from "./dist/layout.js";
 // Run with Node 24 after rebuilding web/dist. No browser or live feeds needed.
 import assert from "node:assert/strict";
 import { SpotStore } from "./dist/store.js";
@@ -105,3 +105,24 @@ for (const preset of ["wall","map","balanced","spots"]) {
 assert.deepEqual(pageStarts([20, 40, 20, 20, 40], 60), [0, 2, 4]);
 assert.deepEqual(pageStarts([20, 20], 40), [0]);
 assert.deepEqual(pageStarts([90, 15, 15], 30), [0, 1]);
+
+// Every combination of plugin and panel settings must produce a valid
+// rectangular CSS grid with the map and exactly the enabled panels.
+const piPanels = ["dedx","needed","log","mySignal","openings","space"];
+for (let mask = 0; mask < 64; mask++) {
+  const enabled = piPanels.filter((_, i) => mask & (1 << i));
+  const { areas } = compactGrid(enabled);
+  assert.deepEqual(new Set(areas.flat()), new Set(["map", ...enabled]));
+  for (const id of ["map", ...enabled]) {
+    const rows = areas.filter(row => row.includes(id));
+    const start = areas.indexOf(rows[0]);
+    const left = rows[0].indexOf(id);
+    const right = rows[0].lastIndexOf(id);
+    rows.forEach((row, i) => {
+      assert.equal(areas[start + i], row);
+      assert.equal(row.indexOf(id), left);
+      assert.equal(row.lastIndexOf(id), right);
+      assert.ok(row.slice(left, right + 1).every(cell => cell === id));
+    });
+  }
+}

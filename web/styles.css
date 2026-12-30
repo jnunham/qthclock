@@ -839,41 +839,43 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 #jump {position:fixed;bottom:0;left:0;right:0;background:var(--panel);padding:5px;gap:3px;justify-content:space-evenly;border-top:1px solid var(--line);z-index:9}
 #jump button {padding:.7rem .35rem;font-size:.9rem;flex:1}
 @media(max-width:899px),(orientation:portrait) {
-  html,body {height:auto;overflow:auto}
-  #app {height:auto;min-height:100dvh;padding:.5rem .5rem 5rem}
-  #body {display:flex;flex-direction:column}
-  #map-wrap {flex:none;height:clamp(205px,52vw,58vh)}
-  #side>.panel:not(.expanded) {height:auto;flex:none;container-type:inline-size}
-  #side .list {max-height:18rem}
-  #side .expanded .list {max-height:none}
-  #side .openings:not(.expanded) {min-height:24rem}
-  #side .orows {min-height:16rem}
-  #topbar {gap:.5rem 1rem;padding:.65rem;display:grid;grid-template-columns:1fr auto auto}
-  #topbar .ident .call {font-size:1.25rem}
-  #topbar .clock {margin:0;white-space:nowrap}
-  #topbar .clock .utc {font-size:1.65rem}
-  #topbar .clock .local,#topbar .radio .rfreq,#topbar .needed-badge,#topbar .solar,#legend {display:none}
-  #topbar #displayMenu {grid-area:1/3}
-  #topbar .radio {grid-area:2/1/3/3;line-height:1.2;padding:.35rem;justify-content:center;gap:.45rem}
-  #topbar .radio .band {font-size:1.3rem}
-  #topbar .radio .rmode {font-size:1.1rem}
-  #topbar .status {font-size:.8rem;grid-area:2/3}
-  #topbar .status .muted {display:none}
-  #jump {display:flex}
-  #gear,body.idle #gear {bottom:4.6rem;opacity:1}
-  #selection {bottom:4.8rem;left:.5rem}
-  #side .space .sw-charts {max-height:20rem}
-  #mapctl {top:.4rem;left:.4rem}
-  #mapctl button {width:2.25rem;height:2.25rem}
-  #side .dedx .big {font-size:1.2rem}
-  #side .dedx .kv {flex-wrap:wrap}
-  #side .dedx {gap:.5rem}
-  #side .dedx .col+.col {padding-left:.5rem}
-  #side .orow {gap:.14rem}
-  #side .orow.head {font-size:.66rem}
-  #side .panel h2 {font-size:.84rem}
-  #side .panel {padding:.7rem}
-  #screenDialog input {max-width:100%}
+  :where(html:not([data-compact])) {
+    &, body {height:auto;overflow:auto}
+    #app {height:auto;min-height:100dvh;padding:.5rem .5rem 5rem}
+    #body {display:flex;flex-direction:column}
+    #map-wrap {flex:none;height:clamp(205px,52vw,58vh)}
+    #side>.panel:not(.expanded) {height:auto;flex:none;container-type:inline-size}
+    #side .list {max-height:18rem}
+    #side .expanded .list {max-height:none}
+    #side .openings:not(.expanded) {min-height:24rem}
+    #side .orows {min-height:16rem}
+    #topbar {gap:.5rem 1rem;padding:.65rem;display:grid;grid-template-columns:1fr auto auto}
+    #topbar .ident .call {font-size:1.25rem}
+    #topbar .clock {margin:0;white-space:nowrap}
+    #topbar .clock .utc {font-size:1.65rem}
+    #topbar .clock .local,#topbar .radio .rfreq,#topbar .needed-badge,#topbar .solar,#legend {display:none}
+    #topbar #displayMenu {grid-area:1/3}
+    #topbar .radio {grid-area:2/1/3/3;line-height:1.2;padding:.35rem;justify-content:center;gap:.45rem}
+    #topbar .radio .band {font-size:1.3rem}
+    #topbar .radio .rmode {font-size:1.1rem}
+    #topbar .status {font-size:.8rem;grid-area:2/3}
+    #topbar .status .muted {display:none}
+    #jump {display:flex}
+    #gear,body.idle #gear {bottom:4.6rem;opacity:1}
+    #selection {bottom:4.8rem;left:.5rem}
+    #side .space .sw-charts {max-height:20rem}
+    #mapctl {top:.4rem;left:.4rem}
+    #mapctl button {width:2.25rem;height:2.25rem}
+    #side .dedx .big {font-size:1.2rem}
+    #side .dedx .kv {flex-wrap:wrap}
+    #side .dedx {gap:.5rem}
+    #side .dedx .col+.col {padding-left:.5rem}
+    #side .orow {gap:.14rem}
+    #side .orow.head {font-size:.66rem}
+    #side .panel h2 {font-size:.84rem}
+    #side .panel {padding:.7rem}
+    #screenDialog input {max-width:100%}
+  }
 }
 @media(max-width:380px) {
   #topbar {gap:.35rem}
@@ -914,4 +916,32 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
     font-size:min(.8rem,3.75cqw);
   }
   :root[data-layout=wall] #side .space:not(.expanded) .sw-head b { font-size:min(1.25rem,5cqw); }
+}
+
+/* Dedicated landscape displays. Scale text against both dimensions while
+   keeping the panel switcher and settings reachable with a finger. */
+:root[data-compact] {
+  font-size: clamp(11px, calc(min(1.5vw, 2.5vh) * var(--scale)), 18px);
+}
+[data-compact] #app { height:100dvh; padding:5px; gap:5px; }
+[data-compact] #topbar { gap:.75rem; padding:.4rem .7rem; }
+[data-compact] #topbar .utc { font-size:2.25rem; white-space:nowrap; }
+[data-compact] #topbar .radio { min-width:0; flex:1; overflow:auto; }
+[data-compact] #topbar .radio .idle { min-width:0; }
+[data-compact] #topbar .radio .why,
+[data-compact] #topbar .status .muted,
+[data-compact] #topbar .solar, [data-compact] #legend { display:none; }
+[data-compact] #displayMenu { min-height:36px; }
+:root[data-compact] #gear { opacity:1; bottom:5px; right:5px; width:42px; height:42px; }
+[data-compact] #panelTabs { display:flex; gap:4px; padding-right:47px; }
+#panelTabs button {
+  flex:1; min-height:42px; font:inherit; font-weight:600; cursor:pointer;
+  border:1px solid var(--line); border-radius:.45rem; background:var(--panel); color:var(--text);
+}
+#panelTabs button[aria-pressed=true] { background:var(--accent); color:var(--bg); }
+[data-compact] #selection { bottom:54px; }
+[data-compact] #side .dedx:not(.expanded) { flex-direction:column !important; }
+[data-compact] #side .dedx:not(.expanded) .col+.col { border:0; border-top:1px solid var(--line); padding:.75rem 0 0; }
+@media (max-width:900px) {
+  [data-compact] #topbar .needed-badge { display:none; }
 }

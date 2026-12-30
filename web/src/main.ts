@@ -1,4 +1,4 @@
-import { labels, display, localMode, screenLayout } from "./display.js";
+import { display, localMode, screenLayout } from "./display.js";
 import "./auth.js"; // first: lets any request ask for the admin password
 import type { DXHunterState, DXSelection, OnAir, Panel, QSO, ServerConfig, Solar, Spot, UpdateContext } from "./types.js";
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides, type Settings } from "./settings.js";
@@ -17,7 +17,7 @@ import { NeededPanel } from "./panels/needed.js";
 import { modeGroup } from "./bands.js";
 import { SpaceWeather } from "./panels/space.js";
 import { setUnits } from "./astro.js";
-import { gridFor, type PanelId } from "./layout.js";
+import { compactGrid, gridFor, type PanelId } from "./layout.js";
 
 /** A station you click stays the DX this long, then the display goes back to your last QSO. */
 const MANUAL_HOLD_MS = 3 * 60_000;
@@ -106,17 +106,6 @@ async function main() {
   for (const [p] of sideItems) side.append(p.el);
 
   const ids: [Panel, PanelId][] = [[dedx, "dedx"], [needed, "needed"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"]];
-  const tabs = document.createElement("nav");
-  tabs.id = "panelTabs";
-  tabs.setAttribute("aria-label", "Display panel");
-  document.getElementById("app")!.append(tabs);
-  let selected: PanelId = "openings";
-  const buttons = new Map(ids.map(([, id]) => {
-    const button = document.createElement("button");
-    button.textContent = labels[id];
-    button.onclick = () => { selected = id; applyLayout(); refresh(); };
-    return [id, button] as const;
-  }));
   let quiet = true;
   const applyLayout = () => {
     const root = document.documentElement;
@@ -138,22 +127,8 @@ async function main() {
       mode === "Operating" ? "spots" : mode === "Default" ? settings.preset : "balanced";
     root.dataset.layout = preset;
     const order = screenLayout(visible);
-    const choices = small && preset !== "map" ? order : [];
-    tabs.hidden = !choices.length;
-    if (choices.length) {
-      if (!choices.includes(selected)) selected = choices[0];
-      const controls = choices.map(id => {
-        const button = buttons.get(id)!;
-        button.setAttribute("aria-pressed", String(id === selected));
-        return button;
-      });
-      if (tabs.children.length !== controls.length || controls.some((b,i) => tabs.children[i] !== b))
-        tabs.replaceChildren(...controls);
-    }
-    const g = choices.length ? {
-      columns: "minmax(0,1fr) 39%", rows: "minmax(0,1fr)", areas: [["map", selected]]
-    } : gridFor(preset, order, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
-    if (mode !== "Custom" && preset === "balanced" && g.areas.length === 12) {
+    const g = small && preset !== "map" ? compactGrid(order) : gridFor(preset, order, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
+    if (!small && mode !== "Custom" && preset === "balanced" && g.areas.length === 12) {
       // Hand unused rows to the log and needed list on quiet bands.
       if (quiet) g.areas[9][2] = "log";
       if ((dxhunter?.spots?.length ?? 0) > 4 && quiet) g.areas[6][2] = "needed";

@@ -145,8 +145,9 @@ chromium-browser --kiosk --noerrdialogs --disable-infobars --password-store=basi
 ```
 
 On ARM Linux, landscape screens from 640 pixels wide up to 1280×800 automatically
-keep the clock and map visible with one panel alongside. Tap the buttons along
-the bottom to switch panels. Sizing follows the browser window as it changes.
+show the clock, map and all enabled panels together. Bands and space weather
+sit below the map. Station details, needed DX, the log and signal reports share
+the right column. Long lists scroll inside their panels. Sizing follows the browser window as it changes.
 Portrait and Mobile mode keep the scrolling layout.
 
 If Chromium hides the Pi model, use `http://localhost:8073/?compact=1` in the

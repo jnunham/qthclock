@@ -144,6 +144,15 @@ Open the display full-screen at login. On Raspberry Pi OS Bookworm (labwc deskto
 chromium-browser --kiosk --noerrdialogs --disable-infobars --password-store=basic http://localhost:8073 &
 ```
 
+On ARM Linux, landscape screens from 640 pixels wide up to 1280×800 automatically
+keep the clock and map visible with one panel alongside. Tap the buttons along
+the bottom to switch panels. Sizing follows the browser window as it changes.
+Portrait and Mobile mode keep the scrolling layout.
+
+If Chromium hides the Pi model, use `http://localhost:8073/?compact=1` in the
+kiosk command to enable this layout on any landscape display at least 640 pixels
+wide. Use `?compact=0` to disable it. These options affect only this display.
+
 On older Pi OS (X11/LXDE), put the same command in `~/.config/lxsession/LXDE-pi/autostart` with an `@` in front of it instead.
 
 ### Plugins: Wavelog and DX Hunter

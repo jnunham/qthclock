@@ -1,4 +1,4 @@
-import { display, localMode, screenLayout } from "./display.js";
+import { labels, display, localMode, screenLayout } from "./display.js";
 import "./auth.js"; // first: lets any request ask for the admin password
 import { fetchSettings, mergeSettings, saveSettings, urlOverrides } from "./settings.js";
 import { SpotStore } from "./store.js";
@@ -51,13 +51,15 @@ function onAirFrom(spots, now) {
 // effects some themes use (glows, scanline overlay, blinking cursors, glow
 // around the map): each makes every repaint costlier there. ?effects=full
 // keeps them; ?effects=light drops them anywhere.
+const armLinux = /Linux (aarch64|armv\d|arm64)|Raspbian/i.test(navigator.userAgent + " " + navigator.platform);
+const compact = new URLSearchParams(location.search).get("compact");
 function lowPowerDisplay() {
     const want = new URLSearchParams(location.search).get("effects");
     if (want === "full")
         return false;
     if (want === "light")
         return true;
-    return /Linux (aarch64|armv\d)/i.test(navigator.userAgent) || /Raspbian/i.test(navigator.userAgent);
+    return armLinux;
 }
 async function main() {
     if (lowPowerDisplay())
@@ -103,11 +105,25 @@ async function main() {
     for (const [p] of sideItems)
         side.append(p.el);
     const ids = [[dedx, "dedx"], [needed, "needed"], [qsoPanel, "log"], [mySignal, "mySignal"], [openings, "openings"], [space, "space"]];
+    const tabs = document.createElement("nav");
+    tabs.id = "panelTabs";
+    tabs.setAttribute("aria-label", "Display panel");
+    document.getElementById("app").append(tabs);
+    let selected = "openings";
+    const buttons = new Map(ids.map(([, id]) => {
+        const button = document.createElement("button");
+        button.textContent = labels[id];
+        button.onclick = () => { selected = id; applyLayout(); refresh(); };
+        return [id, button];
+    }));
     let quiet = true;
     const applyLayout = () => {
         const root = document.documentElement;
         const mode = localMode();
         root.dataset.mode = mode;
+        const small = mode !== "Mobile" && innerWidth > innerHeight && innerWidth >= 640 &&
+            (compact === "1" || (compact !== "0" && armLinux && innerWidth <= 1280 && innerHeight <= 800));
+        root.toggleAttribute("data-compact", small);
         root.dataset.theme = mode === "Night" ? "night" : settings.theme;
         setUnits(settings.units);
         root.style.setProperty("--scale", String(settings.scale));
@@ -121,7 +137,22 @@ async function main() {
             mode === "Operating" ? "spots" : mode === "Default" ? settings.preset : "balanced";
         root.dataset.layout = preset;
         const order = screenLayout(visible);
-        const g = gridFor(preset, order, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
+        const choices = small && preset !== "map" ? order : [];
+        tabs.hidden = !choices.length;
+        if (choices.length) {
+            if (!choices.includes(selected))
+                selected = choices[0];
+            const controls = choices.map(id => {
+                const button = buttons.get(id);
+                button.setAttribute("aria-pressed", String(id === selected));
+                return button;
+            });
+            if (tabs.children.length !== controls.length || controls.some((b, i) => tabs.children[i] !== b))
+                tabs.replaceChildren(...controls);
+        }
+        const g = choices.length ? {
+            columns: "minmax(0,1fr) 39%", rows: "minmax(0,1fr)", areas: [["map", selected]]
+        } : gridFor(preset, order, body.clientWidth || window.innerWidth, body.clientHeight || window.innerHeight * 0.9, remPx);
         if (mode !== "Custom" && preset === "balanced" && g.areas.length === 12) {
             // Hand unused rows to the log and needed list on quiet bands.
             if (quiet)
@@ -129,7 +160,7 @@ async function main() {
             if ((dxhunter?.spots?.length ?? 0) > 4 && quiet)
                 g.areas[6][2] = "needed";
         }
-        if (mode === "Custom" && order.length) {
+        if (!small && mode === "Custom" && order.length) {
             g.columns = "minmax(0,1fr) minmax(0,1fr) minmax(21rem,32%)";
             const right = order.slice(0, 4);
             const bottom = order.slice(4);

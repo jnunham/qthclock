@@ -968,3 +968,13 @@ body.idle #mapctl { opacity: 0; pointer-events: none; }
 }
 [data-compact] #side .space:not(.expanded) .sw-row :is(.t,.st) { font-size:.94rem; }
 [data-compact] #side .space:not(.expanded) .sw-rows { justify-content:space-evenly; flex:1 0 auto; }
+/* On busy days use two columns of band reports. Keep the overall
+   farthest distance above them and the per-band call in each row. */
+[data-compact] #side .summary:not(.expanded):has(.rows > :nth-child(4)) {
+  .srow.head { display:none; }
+  .rows { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:.1rem .6rem; }
+  .srow { grid-template-columns:3rem 1.7rem 2.8rem minmax(0,1fr); gap:.2rem; line-height:1; }
+  .chip { padding:0 .15rem; }
+  .track, .far .muted, .avg .muted, .snr + .snr { display:none; }
+  .far { font-size:.8rem; }
+}
